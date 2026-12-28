@@ -1,0 +1,57 @@
+name: FluxGate CI
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  CGO_ENABLED: "1"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Formatting
+        run: |
+          files=$(gofmt -l .)
+          if [[ -n "$files" ]]; then echo "$files"; exit 1; fi
+      - run: go vet ./...
+      - run: go build ./...
+      - name: Race and coverage
+        run: |
+          ulimit -n 16384
+          go test -race -count=1 -cover ./... | tee coverage.log
+          awk '/\/internal\/observability[[:space:]]/ && $1 == "ok" { found=1; if ($(NF-2)+0 < 85) exit 1 } END { if (!found) exit 1 }' coverage.log
+        shell: bash
+      - run: docker compose -f deploy/docker-compose.full.yml config -q
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: fluxgate
+          POSTGRES_USER: fluxgate
+          POSTGRES_PASSWORD: fluxgate
+        ports: ["15432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fluxgate -d fluxgate"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ["16379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      FLUXGATE_TEST_PG_DSN: postgres://fluxgate:fluxgate@127.0.0.1:15432/fluxgate?sslmode=disable
+      FLUXGATE_TEST_REDIS_ADDR: 127.0.0.1:16379
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go test -race -count=1 -v -run '^(TestM3Docker.*|TestM4DockerChaos|TestM5.*)$' ./tests/integration

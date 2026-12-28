@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: FluxGate
+    type: file
+    orgId: 1
+    folder: FluxGate
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

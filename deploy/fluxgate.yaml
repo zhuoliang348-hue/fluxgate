@@ -1,0 +1,26 @@
+# Local demo only. All services use the internal Compose network.
+server:
+  listen_addr: "0.0.0.0:8080"
+  read_header_timeout: 5s
+  idle_timeout: 90s
+  shutdown_drain_timeout: 30s
+logging: {level: info, format: json}
+transport:
+  max_idle_conns: 1024
+  max_idle_conns_per_host: 256
+  idle_conn_timeout: 90s
+  response_header_timeout: 30s
+  dial_timeout: 5s
+auth: {enabled: true}
+control: {addr: "control:9092", timeout: 3s}
+redis: {addr: "redis:6379", timeout: 500ms}
+batch: {enabled: true}
+proxy: {allow_mock_headers: false}
+tracing: {enabled: true, service_name: fluxgate-demo, exporter: stdout, sample_ratio: 1.0}
+upstreams:
+  - name: local-mock
+    provider_type: openai
+    base_url: http://mockllm:9090/v1
+    models: [mock-gpt]
+    weight: 1
+    timeout: 2m

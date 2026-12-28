@@ -1,0 +1,94 @@
+name: fluxgate-full
+x-service: &service
+  image: fluxgate:m5
+  pull_policy: never
+  volumes: ["./fluxgate.yaml:/app/fluxgate.yaml:ro"]
+  stop_grace_period: 40s
+x-database: &database
+  FLUXGATE_PG_DSN: postgres://fluxgate:fluxgate@postgres:5432/fluxgate?sslmode=disable
+x-dependencies: &dependencies
+  postgres: {condition: service_healthy}
+  redis: {condition: service_healthy}
+  mockllm: {condition: service_healthy}
+  control: {condition: service_started}
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fluxgate
+      POSTGRES_USER: fluxgate
+      POSTGRES_PASSWORD: fluxgate
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fluxgate", "-d", "fluxgate"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mockllm:
+    image: fluxgate:m5
+    build: {context: ..}
+    command: ["mockllm", "-addr", ":9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/v1/models"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  control:
+    <<: *service
+    command: ["control", "-listen", ":9092", "-config", "fluxgate.yaml"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *database
+      FLUXGATE_BOOTSTRAP_KEY_HASH: "098a80cd19662bb45ac0e426fb0289752e5abf360ab4f245b2e890f0a4d2f688"
+  gateway:
+    <<: *service
+    command: ["gateway", "-config", "fluxgate.yaml"]
+    depends_on: *dependencies
+    environment: *database
+    ports: ["127.0.0.1:${FLUXGATE_GATEWAY_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  worker:
+    <<: *service
+    command: ["worker", "-config", "fluxgate.yaml", "-metrics-addr", ":9093"]
+    depends_on: *dependencies
+    environment: *database
+    ports: ["127.0.0.1:9093:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    depends_on: [gateway, worker]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana:12.1.1
+    depends_on: [prometheus]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fluxgate.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+volumes:
+  pgdata:
+  redisdata:

@@ -19,17 +19,24 @@ import (
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/queue"
 	"github.com/fluxgate/fluxgate/internal/router"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
 type Options struct {
-	BatchStore batch.Store
-	Queue      *queue.Queue
-	Store      ledger.Store
-	Clock      func() time.Time
-	Cache      *cache.Cache
+	Upstream      openai.Options
+	SpanProcessor sdktrace.SpanProcessor
+	BatchStore    batch.Store
+	Queue         *queue.Queue
+	Store         ledger.Store
+	Clock         func() time.Time
+	Cache         *cache.Cache
 }
 
 type Server struct {
+	writeEvent    func(http.ResponseWriter, any) error
+	tracing       *observability.Tracing
+	profiling     *observability.Admin
+	metrics       *observability.Registry
 	batches       batch.Store
 	queue         *queue.Queue
 	config        *config.Config
@@ -74,7 +81,11 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 			s.cache = cache.New(store, c.Cache.DefaultTTL)
 		}
 	}
-	s.router, s.clients = router.Configured(c, opts.Clock)
+	s.router, s.clients = router.ConfiguredWithOptions(c, opts.Clock, opts.Upstream)
+	s.writeEvent = writeEvent
+	if opts.Upstream.DisableBufferReuse {
+		s.writeEvent = writeUnpooled
+	}
 	s.models = s.router.Models()
 	mux := http.NewServeMux()
 	if c.Batch.Enabled {
@@ -83,6 +94,20 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 			return nil, err
 		}
 	}
+	var err error
+	s.tracing, err = observability.NewTracing(context.Background(), c.Tracing, opts.SpanProcessor)
+	if err != nil {
+		_ = s.shutdownServices(context.Background())
+		return nil, err
+	}
+	s.profiling, err = observability.StartPprof(c.Pprof)
+	if err != nil {
+		_ = s.tracing.Shutdown(context.Background())
+		_ = s.shutdownServices(context.Background())
+		return nil, err
+	}
+	s.metrics = observability.NewRegistry(s.models, s.router.Breakers(), s.queue)
+	mux.Handle("GET /metrics", s.metrics.Handler())
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -99,12 +124,12 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		status := 404
 		switch r.URL.Path {
-		case "/v1/models", "/v1/chat/completions", "/readyz", "/healthz":
+		case "/v1/models", "/v1/chat/completions", "/readyz", "/healthz", "/metrics":
 			status = 405
 		}
 		fail(w, r, adapter.NewError(status, "invalid_request_error", "invalid_endpoint", http.StatusText(status)))
 	})
-	handler := observability.RequestIDMiddleware(observability.AccessLog(log, observability.PanicRecovery(log, mux)))
+	handler := s.tracing.HTTP(observability.RequestIDMiddleware(s.metrics.AccessLog(log, observability.PanicRecovery(log, mux))))
 	s.http = &http.Server{Addr: c.Server.ListenAddr, ReadHeaderTimeout: c.Server.ReadHeaderTimeout, IdleTimeout: c.Server.IdleTimeout, Handler: handler}
 	return s, nil
 }
@@ -146,7 +171,7 @@ func (s *Server) finish() {
 	}
 }
 
-func (s *Server) Shutdown(ctx context.Context) error {
+func (s *Server) Shutdown(ctx context.Context) (err error) {
 	s.mu.Lock()
 	if !s.draining {
 		s.draining = true
@@ -157,6 +182,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, s.drainTimeout)
 	defer cancel()
+	defer func() { err = errors.Join(err, s.profiling.Shutdown(ctx), s.tracing.Shutdown(ctx)) }()
 	for _, client := range s.clients {
 		defer client.CloseIdleConnections()
 	}

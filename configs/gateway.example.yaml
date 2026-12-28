@@ -98,3 +98,14 @@ upstreams:
     weight: 1
     priority: 1
     timeout: 2m
+
+tracing:
+  enabled: false
+  service_name: fluxgate
+  exporter: none # stdout or otlp_http
+  endpoint: "" # e.g. http://127.0.0.1:4318/v1/traces
+  sample_ratio: 1.0
+
+pprof:
+  enabled: false
+  listen_addr: "127.0.0.1:6060"

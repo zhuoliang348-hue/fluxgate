@@ -12,9 +12,12 @@ import (
 	"github.com/fluxgate/fluxgate/internal/adapter"
 )
 
-var readers = sync.Pool{New: func() any { return bufio.NewReaderSize(nil, 8<<10) }}
+const readerSize = 8 << 10
+
+var readers = sync.Pool{New: func() any { return bufio.NewReaderSize(nil, readerSize) }}
 
 type streamReader struct {
+	unpooled bool
 	ctx      context.Context
 	cancel   context.CancelFunc
 	stop     func() bool
@@ -32,7 +35,9 @@ func (s *streamReader) release() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.reader.Reset(nil)
-		readers.Put(s.reader)
+		if !s.unpooled {
+			readers.Put(s.reader)
+		}
 		s.reader = nil
 	})
 }

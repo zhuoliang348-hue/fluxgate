@@ -1,0 +1,145 @@
+package observability
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/fluxgate/fluxgate/internal/adapter"
+	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
+	"github.com/fluxgate/fluxgate/internal/queue"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+// Registry owns all series for one server. No default collectors or polling loops.
+type Registry struct {
+	reg                                       *prometheus.Registry
+	requests, tokens, rejections, cache, cost *prometheus.CounterVec
+	duration, ttft                            *prometheus.HistogramVec
+	models                                    map[string]bool
+}
+
+func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q *queue.Queue) *Registry {
+	reg := prometheus.NewRegistry()
+	counter := func(name, help string, labels ...string) *prometheus.CounterVec {
+		v := prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: "fluxgate", Name: name, Help: help}, labels)
+		reg.MustRegister(v)
+		return v
+	}
+	histogram := func(name, help string, labels ...string) *prometheus.HistogramVec {
+		v := prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "fluxgate", Name: name, Help: help, Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30, 60, 120}}, labels)
+		reg.MustRegister(v)
+		return v
+	}
+	m := &Registry{reg: reg, models: make(map[string]bool),
+		requests:   counter("http_requests_total", "Completed gateway requests.", "method", "path", "status", "model", "upstream", "cache_status"),
+		duration:   histogram("http_request_duration_seconds", "End-to-end HTTP handler duration.", "path", "stream"),
+		ttft:       histogram("llm_ttft_seconds", "Time to first decoded streaming chunk.", "model", "upstream"),
+		tokens:     counter("llm_tokens_total", "Provider tokens, excluding cache hits and shared waiters.", "model", "upstream", "kind"),
+		rejections: counter("ratelimit_rejections_total", "Requests denied by the limiter.", "reason"),
+		cache:      counter("cache_events_total", "Chat cache decisions.", "outcome"),
+		cost:       counter("billing_cost_micros_total", "Confirmed charges in micros.", "model"),
+	}
+	for _, name := range models {
+		m.models[name] = true
+	}
+	for _, name := range []string{"hit", "miss", "bypass"} {
+		m.cache.WithLabelValues(name)
+	}
+	for _, name := range []string{"rpm", "tpm", "redis"} {
+		m.rejections.WithLabelValues(name)
+	}
+	for name, b := range breakers {
+		reg.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "fluxgate_circuit_breaker_state", Help: "Closed 0, half-open 1, open 2.", ConstLabels: prometheus.Labels{"upstream": name}}, func() float64 {
+			switch b.Snapshot().State {
+			case circuitbreaker.Open:
+				return 2
+			case circuitbreaker.HalfOpen:
+				return 1
+			}
+			return 0
+		}))
+	}
+	if q != nil {
+		reg.MustRegister(queueCollector{q,
+			prometheus.NewDesc("fluxgate_queue_depth", "Live Redis job counts.", []string{"queue"}, nil),
+			prometheus.NewDesc("fluxgate_queue_scrape_success", "Whether queue stats were available.", nil, nil)})
+	}
+	return m
+}
+
+func (m *Registry) Handler() http.Handler {
+	return promhttp.HandlerFor(m.reg, promhttp.HandlerOpts{})
+}
+
+func (m *Registry) model(name string) string {
+	if name != "" && !m.models[name] {
+		return "unknown"
+	}
+	return name
+}
+
+func (m *Registry) Tokens(model, upstream string, usage adapter.Usage) {
+	model = m.model(model)
+	m.tokens.WithLabelValues(model, upstream, "prompt").Add(float64(max(0, usage.PromptTokens)))
+	m.tokens.WithLabelValues(model, upstream, "completion").Add(float64(max(0, usage.CompletionTokens)))
+}
+
+func (m *Registry) Charge(model string, micros int64) {
+	if micros > 0 {
+		m.cost.WithLabelValues(m.model(model)).Add(float64(micros))
+	}
+}
+
+func (m *Registry) observe(r *http.Request, x *Metrics, elapsed time.Duration) {
+	// Use the matched ServeMux template. Never label by user IDs, raw paths or unknown models.
+	_, path, ok := strings.Cut(r.Pattern, " ")
+	if !ok {
+		path = "unmatched"
+	}
+	method := r.Method
+	switch method {
+	case "GET", "POST", "HEAD", "DELETE", "PATCH", "PUT", "OPTIONS":
+	default:
+		method = "OTHER"
+	}
+	model := m.model(x.Model)
+	m.requests.WithLabelValues(method, path, strconv.Itoa(x.Status), model, x.Upstream, x.CacheStatus).Inc()
+	m.duration.WithLabelValues(path, strconv.FormatBool(x.Stream)).Observe(elapsed.Seconds())
+	if x.firstChunk {
+		m.ttft.WithLabelValues(model, x.Upstream).Observe(x.TTFT.Seconds())
+	}
+	if x.Attempts > 0 {
+		m.Tokens(model, x.Upstream, x.Usage)
+	}
+	if x.Rejection != "" {
+		m.rejections.WithLabelValues(x.Rejection).Inc()
+	}
+	if x.CacheStatus != "" {
+		m.cache.WithLabelValues(strings.ToLower(x.CacheStatus)).Inc()
+	}
+	m.Charge(model, x.CostMicros)
+}
+
+type queueCollector struct {
+	q              *queue.Queue
+	depth, success *prometheus.Desc
+}
+
+func (c queueCollector) Describe(ch chan<- *prometheus.Desc) { ch <- c.depth; ch <- c.success }
+func (c queueCollector) Collect(ch chan<- prometheus.Metric) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	s, err := c.q.Stats(ctx)
+	if err != nil {
+		ch <- prometheus.MustNewConstMetric(c.success, prometheus.GaugeValue, 0)
+		return
+	}
+	ch <- prometheus.MustNewConstMetric(c.success, prometheus.GaugeValue, 1)
+	for name, n := range map[string]int64{"high": s.High, "default": s.Default, "low": s.Low, "delayed": s.Delayed, "inflight": s.Inflight, "dlq": s.DLQ} {
+		ch <- prometheus.MustNewConstMetric(c.depth, prometheus.GaugeValue, float64(n), name)
+	}
+}

@@ -17,6 +17,7 @@ import (
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
 	"github.com/fluxgate/fluxgate/internal/config"
+	"go.opentelemetry.io/otel/propagation"
 )
 
 type Client struct {
@@ -24,6 +25,7 @@ type Client struct {
 	endpoint, apiKey string
 	timeout          time.Duration
 	allowMockHeaders bool
+	unpooled         bool
 }
 
 var _ adapter.Provider = (*Client)(nil)
@@ -33,14 +35,27 @@ func New(u config.UpstreamConfig, t config.TransportConfig) *Client {
 }
 
 func NewWithProxy(u config.UpstreamConfig, t config.TransportConfig, p config.ProxyConfig) *Client {
-	dialer := net.Dialer{Timeout: t.DialTimeout, KeepAlive: 30 * time.Second}
-	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment, DialContext: dialer.DialContext,
-		ForceAttemptHTTP2: true, MaxIdleConns: t.MaxIdleConns, MaxIdleConnsPerHost: t.MaxIdleConnsPerHost,
-		IdleConnTimeout: t.IdleConnTimeout, ResponseHeaderTimeout: t.ResponseHeaderTimeout,
-		TLSHandshakeTimeout: t.DialTimeout,
+	return NewWithOptions(u, t, p, Options{})
+}
+
+// Options permits an injected RoundTripper and an opt-out from pooled SSE buffers.
+type Options struct {
+	Transport          http.RoundTripper
+	DisableBufferReuse bool
+}
+
+func NewWithOptions(u config.UpstreamConfig, t config.TransportConfig, p config.ProxyConfig, opts Options) *Client {
+	transport := opts.Transport
+	if transport == nil {
+		dialer := net.Dialer{Timeout: t.DialTimeout, KeepAlive: 30 * time.Second}
+		transport = &http.Transport{
+			Proxy: http.ProxyFromEnvironment, DialContext: dialer.DialContext,
+			ForceAttemptHTTP2: true, MaxIdleConns: t.MaxIdleConns, MaxIdleConnsPerHost: t.MaxIdleConnsPerHost,
+			IdleConnTimeout: t.IdleConnTimeout, ResponseHeaderTimeout: t.ResponseHeaderTimeout,
+			TLSHandshakeTimeout: t.DialTimeout,
+		}
 	}
-	return &Client{
+	return &Client{unpooled: opts.DisableBufferReuse,
 		allowMockHeaders: p.AllowMockHeaders == nil || *p.AllowMockHeaders,
 		http:             &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		endpoint:         strings.TrimRight(u.BaseURL, "/") + "/chat/completions", apiKey: u.APIKey, timeout: u.Timeout,
@@ -79,6 +94,7 @@ func (c *Client) send(ctx context.Context, req *adapter.ChatRequest, stream bool
 			}
 		}
 	}
+	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(r.Header))
 	resp, err := c.http.Do(r)
 	if err != nil {
 		return nil, adapter.AsProviderError(err)
@@ -153,9 +169,14 @@ func (c *Client) ChatCompletionStream(ctx context.Context, req *adapter.ChatRequ
 		cancel()
 		return nil, err
 	}
-	reader := readers.Get().(*bufio.Reader)
-	reader.Reset(body)
-	s := &streamReader{ctx: ctx, cancel: cancel, body: body, reader: reader}
+	var reader *bufio.Reader
+	if c.unpooled {
+		reader = bufio.NewReaderSize(body, readerSize)
+	} else {
+		reader = readers.Get().(*bufio.Reader)
+		reader.Reset(body)
+	}
+	s := &streamReader{ctx: ctx, cancel: cancel, body: body, reader: reader, unpooled: c.unpooled}
 	s.stop = context.AfterFunc(ctx, s.release)
 	return s, nil
 }

@@ -1,18 +1,92 @@
 # FluxGate
 
-FluxGate 是一个用 Go 编写的 OpenAI 兼容网关，支持 JSON、逐帧 SSE、多上游路由、熔断、首帧前故障转移和缓存。M3 增加多租户鉴权、Redis 双维限流、预扣与结算、gRPC 控制面、PostgreSQL 批量入账及跨实例缓存。默认仍可在本机直接运行 M1/M2 示例。
+**用 Go 构建的 OpenAI 兼容 LLM 网关。** 一个入口支持 JSON、逐帧 SSE 和异步批处理。网关决定走哪个上游，控制面管余额和用量，Worker 在进程崩溃后接管未完成的任务。
 
-M4 提供可选的 `/v1/batches` 和独立 `worker`。PostgreSQL 保存批次和结果，Redis 上的七个 Lua 脚本负责调度、租约、回收、重试和死信。见 [M4 验收记录](docs/M4-acceptance.md)。
+[本地体验](#本地启动) · [全栈启动](#全栈启动) · [性能与火焰图](docs/performance-report.md) · [验收记录](docs/M5-acceptance.md)
+
+## 核心设计
+
+- **首帧决定重试边界。** 预读第一条可解码事件，提交前可切换上游，提交后逐帧 Flush。1,000 条已建立的并发流随机断开后，上游剩余活跃请求为 0。
+- **热点请求共享计算，账务独立。** 租户隔离 L1/L2，取消隔离 SingleFlight 保留其他等待者。100 个同键请求在本机只触发 1 次推理。
+- **推理可重试，扣款有凭证。** Redis Lua 同时检查 RPM 与 TPM，PostgreSQL 保存预扣、结算和退款回执。Worker 强杀测试中，接管项执行 2 次，结算 1 次。
+- **运行状态可以复核。** 独立 Prometheus 注册表、Grafana 九个面板、W3C Trace Context、结构化日志和仅回环监听的 pprof。请求路径、数据库结果和剖析数据可分别验证。
+
+## 架构
+
+```mermaid
+flowchart LR
+    C["OpenAI 客户端"] -->|JSON / SSE| G
+    C -->|批次 API| B
+    subgraph Data["数据面"]
+        G["Gateway · 鉴权与限流"] --> L["L1 / L2 · SingleFlight"]
+        L -->|MISS| R["EWMA / SWRR · 熔断"]
+        G -->|流式与旁路| R
+        R --> U["OpenAI 兼容上游 / MockLLM"]
+    end
+    subgraph Control["控制面"]
+        A["Control · gRPC 账本"] --> P[("PostgreSQL")]
+        F["有界 Usage Flusher"] -->|批量 RPC| A
+    end
+    G -->|验钥 / 预扣 / 结算 / 退款| A
+    G --> F
+    G --> D[("Redis")]
+    L --> D
+    subgraph Batch["异步批处理"]
+        B["Gateway · 批次与幂等键"] --> Q["优先队列 · 租约与死信"]
+        Q --> W["Worker · 执行与修复"]
+        W --> H["Webhook"]
+    end
+    B --> P
+    B -->|验钥| A
+    Q --> D
+    W --> P
+    W --> A
+    W -->|独立路由实例| U
+    subgraph Obs["可观测性"]
+        M["Prometheus"] --> V["Grafana"]
+        T["OpenTelemetry · stdout / OTLP HTTP"]
+        PP["pprof · 各进程回环端口"]
+    end
+    G -.->|metrics| M
+    W -.->|metrics| M
+    G -.-> T
+    W -.-> T
+    A -.-> T
+    G -.-> PP
+    W -.-> PP
+    A -.-> PP
+```
+
+## 五个里程碑
+
+| 里程碑 | 主要技术 | 可以复核的结果 |
+| --- | --- | --- |
+| [M1 · 流式代理](docs/M1-acceptance.md) | net/http、JSON v2、SSE、Context | 1,000 条并发流全部取消，goleak 通过 |
+| [M2 · 高可用](docs/M2-acceptance.md) | 环形桶、半开代次、EWMA、平滑加权、LRU | 延迟反转前后，快节点各收到 47/50 次请求 |
+| [M3 · 多租户账本](docs/M3-acceptance.md) | gRPC、Redis Lua、PostgreSQL、SendBatch | 双网关 200 条事件，结算 992 微美元，差额为 0 |
+| [M4 · 批处理](docs/M4-acceptance.md) | 七个 Lua 原语、双层 Fencing、修复扫描 | 在途 Worker 被强杀后接管成功，悬挂预扣为 0 |
+| [M5 · 观测与交付](docs/M5-acceptance.md) | Prometheus、Grafana、OpenTelemetry、pprof、Compose、CI | 两轮全量竞态回归通过，观测包覆盖率均为 97.1% |
+
+## 性能摘要
+
+| 本机对照场景 | Before | After | 变化 |
+| --- | ---: | ---: | ---: |
+| JSON 串行平均耗时 | 807,374 ns/op | 446,846 ns/op | −44.65% |
+| 5 个内容分片 SSE 平均耗时 | 1,483,290 ns/op | 1,016,636 ns/op | −31.46% |
+| 100 并发同键回源次数 | 100 | 1 | −99% |
+| PostgreSQL 16.16 写入 500 条事件 | 229.989 events/s | 6,813.122 events/s | 29.62 倍 |
+
+Windows amd64 上的回环测量。代理数据取三轮中位数，数据库吞吐含尾批排空。同步提交 P99 为 8.3485 ms，异步入队 P99 为 1 µs，确认点不同。详见[原始命令输出、统计口径及 CPU 火焰图](docs/performance-report.md)。这些结果不能直接外推在线模型的容量。
 
 ## 本地启动
 
-使用 Go 1.27.5 或更高版本。示例只访问本机 Mock，无需模型账户或 API Key。在仓库根目录运行以下命令。
+使用 Go 1.27.5 或更高版本。一分钟体验只访问本机 Mock，无需模型账户或 API Key。在仓库根目录运行以下命令。
 
 ```powershell
 go run ./cmd/allinone
 ```
 
-默认网关监听 `127.0.0.1:8080`，Mock 监听 `127.0.0.1:9090`。启动时会打印实际地址和 curl 示例。另开 PowerShell 窗口执行下面的命令。把 JSON 从标准输入传给 `curl.exe` 可以保留 Windows PowerShell 5.1 中的双引号。
+若 8080 被占用，可先执行 `$env:FLUXGATE_LISTEN_ADDR = '127.0.0.1:18080'` 并同步替换下文的网关端口。默认网关监听 `127.0.0.1:8080`，Mock 监听 `127.0.0.1:9090`。启动时会打印实际地址和 curl 示例。另开 PowerShell 窗口执行下面的命令。把 JSON 从标准输入传给 `curl.exe` 可以保留 Windows PowerShell 5.1 中的双引号。
 
 ```powershell
 curl.exe -sS http://127.0.0.1:8080/v1/models
@@ -29,6 +103,47 @@ go run ./cmd/mockllm -addr 127.0.0.1:9090
 go run ./cmd/mockllm -addr 127.0.0.1:9091
 go run ./cmd/gateway -config configs/gateway.example.yaml
 ```
+
+## 全栈启动
+
+[完整 Compose](deploy/docker-compose.full.yml) 将四个 Go 程序打包到同一个非 root Alpine 镜像，另启 Redis、PostgreSQL、Prometheus 与 Grafana。先退出 `allinone`，释放 Mock 使用的 9090。本例将宿主机网关映射到 18080，容器内仍为 8080。省略 `FLUXGATE_GATEWAY_PORT` 时，对外默认使用 8080。
+
+```powershell
+$env:FLUXGATE_GATEWAY_PORT = '18080'
+docker compose -f deploy/docker-compose.full.yml up -d --build --wait
+$base = 'http://127.0.0.1:18080'
+$headers = @{Authorization = 'Bearer fluxgate-local-demo'}
+$body = '{"model":"mock-gpt","messages":[{"role":"user","content":"demo"}],"temperature":0}'
+1..2 | ForEach-Object {
+    $r = Invoke-WebRequest -UseBasicParsing "$base/v1/chat/completions" -Method Post -ContentType application/json -Headers $headers -Body $body
+    $r.Headers['X-FluxGate-Cache']
+    $r.Headers['X-Trace-ID']
+}
+$b = Invoke-RestMethod "$base/v1/batches" -Method Post -ContentType application/json -Headers $headers -Body ('{"items":[' + $body + ']}')
+Invoke-RestMethod "$base/v1/batches/$($b.batch_id)" -Headers $headers
+curl.exe -sS "$base/metrics"
+curl.exe -sS http://127.0.0.1:9093/healthz
+docker compose -f deploy/docker-compose.full.yml logs --tail 40 gateway worker control
+```
+
+新建空环境会先 MISS 再 HIT。批次返回 202 后异步执行，可重复最后的查询直到终态。访问 [Grafana](http://127.0.0.1:3000/) 和 [Prometheus Targets](http://127.0.0.1:9090/targets)，确认 gateway 和 worker 均为 UP。采集间隔为 5 秒，速率图需要多个采样点。发送流式请求才有 TTFT 数据。演示凭证、匿名只读面板、stdout 全采样和明文控制面仅供受信本机使用。
+
+```powershell
+docker compose -f deploy/docker-compose.full.yml down
+```
+
+上述命令保留数据库和 Redis 数据卷。空库重跑时仅对可丢弃的演示环境追加 `-v`。
+
+### 观测入口与安全边界
+
+| 入口 | 配置和口径 |
+| --- | --- |
+| [Gateway /metrics](internal/observability/metrics.go) | 免 Bearer。方法、路由模板、状态、已配置模型、上游和缓存状态作为请求标签。未知模型归为 unknown，Token 跳过缓存与合并跟随者。公网入口应限制指标访问 |
+| Worker | `-metrics-addr 127.0.0.1:9093` 开启独立 `/healthz` 和 `/metrics`，默认关闭。队列深度按抓取时的 Redis 状态读取，采集失败时 `fluxgate_queue_scrape_success` 为 0，避免将故障显示成空队列 |
+| [分布式追踪](internal/observability/tracing.go) | `tracing.enabled` 默认关闭。开启后按 W3C traceparent 关联 HTTP、供应商调用和 gRPC。`X-Trace-ID` 与访问日志 `trace_id` 一致。Worker 每次执行独立创建 `worker.execute` |
+| [独立 pprof](internal/observability/pprof.go) | `pprof.enabled` 默认关闭。启用后访问 `http://127.0.0.1:6060/debug/pprof/`，可运行 `go tool pprof -http=127.0.0.1:6061 http://127.0.0.1:6060/debug/pprof/profile?seconds=15`。仅接受 127.0.0.1、[::1] 或 localhost。同机多进程要分配不同端口 |
+
+在各进程的 `-config` 文件中设置 `tracing.service_name`、`tracing.sample_ratio`（默认 1.0，父级优先）和 `tracing.exporter`。`none` 只在进程内创建追踪上下文，`stdout` 输出 Span，`otlp_http` 可用完整 `tracing.endpoint`，如 `http://127.0.0.1:4318/v1/traces`。Control 仅在显式传入 `-config` 时读取追踪和 pprof 设置。完整编排使用 stdout，外接 OTLP Collector 时需自行提供可达地址。
 
 ## 启用 M3
 
@@ -79,7 +194,7 @@ $sha.Dispose()
 ## 请求路径
 
 ```text
-HTTP client → Request ID → Access log → Panic recovery → optional auth + RPM/TPM
+HTTP client → Trace → Request ID → Access log → Panic recovery → optional auth + RPM/TPM
                                                           ↓
                              eligible JSON → tenant L1 / Redis L2 → HIT
                                                           ↓ MISS + singleflight
@@ -94,10 +209,11 @@ HTTP client → Request ID → Access log → Panic recovery → optional auth +
 | --- | --- |
 | `POST /v1/chat/completions` | 支持 JSON 和 SSE，保留额外字段。请求体上限为 2 MiB |
 | `GET /v1/models` | 返回配置中的模型，去重并按名称排序 |
+| `GET /metrics` | 免鉴权的 Prometheus 采集入口 |
 | `GET /healthz` | 存活时返回 200，排空期间继续提供探针 |
 | `GET /readyz` | 正常返回 200，进入排空后返回 503，排空完成后关闭监听 |
 
-- 每个上游有独立的 HTTP 客户端与连接池，支持 HTTP/2。请求只转发请求 ID 和允许的 `X-Mock-*` 头，上游鉴权使用配置中的 `api_key`。将 `proxy.allow_mock_headers` 设为 `false` 可禁止向所有上游转发 Mock 头，`X-Request-ID` 始终保留。
+- 每个上游有独立的 HTTP 客户端与连接池，支持 HTTP/2。追踪开启时注入 W3C 追踪头，另转发请求 ID 和允许的 `X-Mock-*` 头，上游鉴权使用配置中的 `api_key`。将 `proxy.allow_mock_headers` 设为 `false` 可禁止向所有上游转发 Mock 头，`X-Request-ID` 始终保留。
 - SSE 每次读取一条 `data:` 记录，编码后立即写出和 Flush。读写缓冲按需从 `sync.Pool` 借用。支持省略 `choices` 的纯 Usage 分片。单行上限为 8 MiB，非流式上游响应上限为 16 MiB。
 - 客户端取消时，独占请求立即关闭上游响应体，共享请求等最后一名等待者离开后取消。首帧发送前若无法恢复，返回 OpenAI 风格的 JSON 错误。首帧发送后若上游异常中断，客户端会收到含 `error` 的 SSE 事件，流随即结束，省略 `[DONE]`。客户端应检查结束标记。
 - 429、5xx 和网络超时对应 `retryable=true`，400、401、403、404 对应 `false`。只在尚未向客户端提交成功响应且客户端仍在线时重试。
@@ -203,6 +319,7 @@ Invoke-RestMethod "$url/$id/cancel" -Method Post -Headers $headers
 竞态检测需要与 Go 兼容的 C 编译器。Windows 可使用 MinGW-w64 GCC。PowerShell 5.1 下要给 `-bench=.` 加引号，以免参数被拆分。
 
 ```powershell
+gofmt -l .
 go build ./...
 go vet ./...
 go test -count=1 -cover ./...
@@ -222,9 +339,10 @@ docker compose -f deploy/docker-compose.yml up -d --wait
 try {
     $env:FLUXGATE_TEST_REDIS_ADDR = '127.0.0.1:16379'
     $env:FLUXGATE_TEST_PG_DSN = 'postgres://fluxgate:fluxgate@127.0.0.1:15432/fluxgate?sslmode=disable'
-    go test -race -v -count=1 -run '^TestM3Docker' ./tests/integration
+    go test -race -count=1 -cover ./...
+    go test -race -v -count=1 -run '^(TestM3Docker.*|TestM4DockerChaos|TestM5.*)$' ./tests/integration
     go test -race -v -count=1 -run '^TestPGContract$' ./internal/batch
-    go test -race -v -count=1 -run '^TestM4DockerChaos$' ./tests/integration
+    go test -count=1 -v -run '^TestFlusherPGAB$' ./bench
 } finally {
     docker compose -f deploy/docker-compose.yml down -v
     Remove-Item Env:FLUXGATE_TEST_REDIS_ADDR, Env:FLUXGATE_TEST_PG_DSN
@@ -236,3 +354,11 @@ try {
 [两项基准](internal/proxy/proxy_bench_test.go) 覆盖客户端到网关、网关到 Mock 的两段回环 HTTP，包含完整响应读取。Mock 关闭人为延迟，SSE 发送 5 个内容分片。结果包含进程内客户端和 Mock 的开销，不能直接推算生产吞吐。M1 原始数据见 [M1 验收报告](docs/M1-acceptance.md)。
 
 [M2 集成测试](tests/integration/m2_resilience_test.go) 覆盖主备切换、熔断和回切、首帧前后故障、延迟反转、100 并发合并、部分与全部取消、Mock 头隔离。每个场景均使用无自定义忽略规则的泄漏检查。完整命令输出、覆盖率、故障注入结果和热路径基准见 [M2 验收报告](docs/M2-acceptance.md)。
+
+[GitHub Actions](.github/workflows/ci.yml) 分为静态检查与全量竞态回归、真实服务集成两个作业。性能复核可直接运行以下命令，完整 pprof 和 PostgreSQL 复现流程见[性能报告](docs/performance-report.md)。
+
+```powershell
+docker compose -f deploy/docker-compose.full.yml config
+go test -v -count=1 -run '^TestStampedeAB$' ./bench
+go test -run '^$' -bench '^BenchmarkProxyAB$' -benchmem -benchtime 1500x -count=3 ./bench
+```

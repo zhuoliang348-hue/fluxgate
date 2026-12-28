@@ -1,0 +1,15 @@
+.git
+.github
+.env*
+bin
+docs
+bench
+tests
+*.exe
+*.test
+*.out
+*.prof
+**/*_test.go
+configs/*
+!configs/gateway.example.yaml
+deploy

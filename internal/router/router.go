@@ -2,6 +2,7 @@
 package router
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -54,8 +55,9 @@ func (l *Lease) Finish(outcome circuitbreaker.Outcome, latency time.Duration) {
 }
 
 type Router struct {
-	cfg    config.RoutingConfig
-	models map[string][]*group
+	cfg      config.RoutingConfig
+	models   map[string][]*group
+	breakers map[string]*circuitbreaker.Breaker
 }
 
 type group struct {
@@ -73,10 +75,11 @@ type node struct {
 }
 
 func New(cfg config.RoutingConfig, upstreams []*Upstream) *Router {
-	r := &Router{cfg: cfg, models: make(map[string][]*group)}
+	r := &Router{cfg: cfg, models: make(map[string][]*group), breakers: make(map[string]*circuitbreaker.Breaker)}
 	sorted := slices.Clone(upstreams)
 	slices.SortStableFunc(sorted, func(a, b *Upstream) int { return a.Config.Priority - b.Config.Priority })
 	for _, u := range sorted {
+		r.breakers[u.Config.Name] = u.Breaker
 		seen := make(map[string]bool)
 		for _, m := range u.Config.Models {
 			if seen[m] {
@@ -93,6 +96,11 @@ func New(cfg config.RoutingConfig, upstreams []*Upstream) *Router {
 		}
 	}
 	return r
+}
+
+// Breakers returns one live handle per upstream, independent of model count.
+func (r *Router) Breakers() map[string]*circuitbreaker.Breaker {
+	return maps.Clone(r.breakers)
 }
 
 func (r *Router) Models() []string {

@@ -20,6 +20,8 @@ import (
 )
 
 type Config struct {
+	Tracing        TracingConfig        `yaml:"tracing"`
+	Pprof          PprofConfig          `yaml:"pprof"`
 	Server         ServerConfig         `yaml:"server"`
 	Logging        LoggingConfig        `yaml:"logging"`
 	Transport      TransportConfig      `yaml:"transport"`
@@ -36,6 +38,27 @@ type Config struct {
 	Ledger         ledger.FlushConfig   `yaml:"ledger"`
 	Batch          BatchConfig          `yaml:"batch"`
 	Worker         WorkerConfig         `yaml:"worker"`
+}
+
+type TracingConfig struct {
+	Enabled     bool    `yaml:"enabled"`
+	ServiceName string  `yaml:"service_name"`
+	Exporter    string  `yaml:"exporter"`
+	Endpoint    string  `yaml:"endpoint"`
+	SampleRatio float64 `yaml:"sample_ratio"`
+}
+
+type PprofConfig struct {
+	Enabled    bool   `yaml:"enabled"`
+	ListenAddr string `yaml:"listen_addr"`
+}
+
+func (p PprofConfig) Validate() error {
+	host, port, err := net.SplitHostPort(p.ListenAddr)
+	if err != nil || !validPort(port) || (host != "127.0.0.1" && host != "::1" && host != "localhost") {
+		return errors.New("pprof.listen_addr requires 127.0.0.1, [::1] or localhost and port 1..65535")
+	}
+	return nil
 }
 
 type BatchConfig struct {
@@ -104,6 +127,8 @@ type ProxyConfig struct {
 // explicit false values and lets Validate reject explicit invalid zeros.
 func Defaults() Config {
 	return Config{
+		Tracing:        TracingConfig{ServiceName: "fluxgate", Exporter: "none", SampleRatio: 1},
+		Pprof:          PprofConfig{ListenAddr: "127.0.0.1:6060"},
 		Routing:        RoutingConfig{Strategy: "ewma", MaxAttempts: 2, EWMAAlpha: 0.3, EWMAFloorMS: 1},
 		CircuitBreaker: circuitbreaker.DefaultConfig(),
 		Cache:          CacheConfig{Enabled: true, MaxEntries: 1024, MaxBytes: 32 << 20, DefaultTTL: time.Minute, RequireZeroTemp: true},
@@ -184,6 +209,25 @@ func validPort(s string) bool {
 }
 
 func (c Config) Validate() error {
+	if err := c.Pprof.Validate(); err != nil {
+		return err
+	}
+	tr := c.Tracing
+	if strings.TrimSpace(tr.ServiceName) == "" || !(tr.SampleRatio >= 0 && tr.SampleRatio <= 1) {
+		return errors.New("tracing requires service_name and sample_ratio in [0,1]")
+	}
+	switch tr.Exporter {
+	case "none", "stdout":
+	case "otlp_http":
+		if tr.Endpoint != "" {
+			u, err := url.Parse(tr.Endpoint)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Port() != "" && !validPort(u.Port())) {
+				return errors.New("tracing.endpoint must be an HTTP(S) URL")
+			}
+		}
+	default:
+		return errors.New("tracing.exporter must be none, stdout or otlp_http")
+	}
 	host, port, err := net.SplitHostPort(c.Server.ListenAddr)
 	if err != nil || !validPort(port) || strings.ContainsAny(host, " \t\n/") {
 		return fmt.Errorf("server.listen_addr must be host:port with port 1..65535, got %q", c.Server.ListenAddr)

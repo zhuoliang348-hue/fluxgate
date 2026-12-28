@@ -89,8 +89,13 @@ func (r *Runner) bill(ctx context.Context, b batch.Batch, i batch.Item) error {
 	event := &ledger.UsageEvent{RequestId: i.RequestID, TenantId: b.TenantID, KeyId: b.KeyID, Model: i.Model, Upstream: i.Upstream,
 		StatusCode: int32(status), Attempts: int32(i.Attempts), CacheStatus: "BYPASS", PromptTokens: prompt, CompletionTokens: completion,
 		TotalTokens: total, CostMicros: cost, ErrorCode: i.ErrorCode, CreatedAtUnixMs: i.UpdatedAt.UnixMilli()}
-	if _, err := r.Ledger.IngestUsageBatch(ctx, []*ledger.UsageEvent{event}); err != nil {
+	inserted, err := r.Ledger.IngestUsageBatch(ctx, []*ledger.UsageEvent{event})
+	if err != nil {
 		return err
+	}
+	// Repair may replay the same receipt. Count only a newly persisted event.
+	if inserted == 1 && r.Metrics != nil {
+		r.Metrics.Charge(i.Model, cost)
 	}
 	return r.Store.Billed(ctx, b.ID, i.Index, cost)
 }

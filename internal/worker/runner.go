@@ -15,19 +15,23 @@ import (
 	"github.com/fluxgate/fluxgate/internal/batch"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
+	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/queue"
 	"github.com/fluxgate/fluxgate/internal/router"
 	"github.com/fluxgate/fluxgate/internal/webhook"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Runner struct {
-	ID     string
-	Config *config.Config
-	Queue  *queue.Queue
-	Store  batch.Store
-	Router *router.Router
-	Ledger ledger.Store
-	Log    *slog.Logger
+	Metrics *observability.Registry
+	Tracing *observability.Tracing
+	ID      string
+	Config  *config.Config
+	Queue   *queue.Queue
+	Store   batch.Store
+	Router  *router.Router
+	Ledger  ledger.Store
+	Log     *slog.Logger
 }
 
 func (r *Runner) report(err error) {
@@ -152,7 +156,13 @@ func (r *Runner) job(ctx context.Context, t queue.Task) (batch.Job, error) {
 	return batch.Job{BatchID: child.ID}, err
 }
 
-func (r *Runner) execute(ctx context.Context, t queue.Task, l queue.Lease) error {
+func (r *Runner) execute(ctx context.Context, t queue.Task, l queue.Lease) (execErr error) {
+	if r.Tracing != nil {
+		var span trace.Span
+		ctx, span = r.Tracing.Start(ctx, "worker.execute", trace.SpanKindConsumer)
+		defer span.End()
+		defer func() { observability.SpanError(span, execErr) }()
+	}
 	j, err := r.job(ctx, t)
 	if errors.Is(err, batch.ErrInvalid) {
 		_, err = r.Queue.Nack(ctx, l, err.Error(), false, 0)
@@ -181,6 +191,9 @@ func (r *Runner) execute(ctx context.Context, t queue.Task, l queue.Lease) error
 		return err
 	}
 	if providerErr != nil {
+		if r.Tracing != nil {
+			observability.SpanError(trace.SpanFromContext(ctx), providerErr)
+		}
 		// Cancellation may have won during Reserve or the upstream request.
 		// A canceled item has no remaining work and must not enter the DLQ.
 		current, err := r.Store.Item(task, b.ID, i.Index)
@@ -229,6 +242,9 @@ func (r *Runner) call(ctx context.Context, b batch.Batch, i batch.Item) (batch.R
 	result := batch.Result{Upstream: meta.Upstream}
 	if err != nil {
 		return result, adapter.AsProviderError(err)
+	}
+	if r.Metrics != nil && resp.Usage != nil {
+		r.Metrics.Tokens(i.Model, meta.Upstream, *resp.Usage)
 	}
 	data, err := json.Marshal(resp)
 	if err != nil {

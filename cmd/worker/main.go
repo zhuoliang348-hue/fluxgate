@@ -30,6 +30,7 @@ func run(ctx context.Context, args []string) error {
 	path := f.String("config", "configs/gateway.example.yaml", "gateway YAML file")
 	id := f.String("worker-id", rand.Text(), "worker identity")
 	dsn := f.String("pg-dsn", os.Getenv("FLUXGATE_PG_DSN"), "batch PostgreSQL DSN")
+	metricsAddr := f.String("metrics-addr", "", "optional /metrics and /healthz listener")
 	addr := f.String("redis-addr", "", "Redis address")
 	controlAddr := f.String("control-addr", "", "gRPC control address")
 	threads := f.Int("concurrency", 0, "consumer count")
@@ -90,7 +91,17 @@ func run(ctx context.Context, args []string) error {
 	for _, client := range clients {
 		defer client.CloseIdleConnections()
 	}
-	runner := worker.Runner{ID: *id, Config: c, Queue: queue.New(client, queue.Options{}), Store: batch.NewPGStore(db),
+	tracing, err := observability.NewTracing(ctx, c.Tracing, nil)
+	if err != nil {
+		return err
+	}
+	defer tracing.Shutdown(context.Background())
+	profile, err := observability.StartPprof(c.Pprof)
+	if err != nil {
+		return err
+	}
+	defer profile.Shutdown(context.Background())
+	runner := worker.Runner{Tracing: tracing, ID: *id, Config: c, Queue: queue.New(client, queue.Options{}), Store: batch.NewPGStore(db),
 		Router: routes, Log: observability.NewLogger(os.Stdout, c.Logging)}
 	if c.Auth.Enabled {
 		conn, err := control.NewClient(c.Control.Addr, c.Control.Timeout)
@@ -99,6 +110,14 @@ func run(ctx context.Context, args []string) error {
 		}
 		defer conn.Close()
 		runner.Ledger = conn
+	}
+	if *metricsAddr != "" {
+		runner.Metrics = observability.NewRegistry(routes.Models(), routes.Breakers(), runner.Queue)
+		admin, err := observability.StartMetrics(*metricsAddr, runner.Metrics)
+		if err != nil {
+			return err
+		}
+		defer admin.Shutdown(context.Background())
 	}
 	runner.Log.Info("worker started", "worker_id", *id, "concurrency", w.Concurrency, "lease_ttl", w.LeaseTTL)
 	return runner.Run(ctx)

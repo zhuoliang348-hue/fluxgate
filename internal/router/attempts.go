@@ -7,6 +7,7 @@ import (
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
 	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
+	"github.com/fluxgate/fluxgate/internal/observability"
 )
 
 type AttemptInfo struct {
@@ -19,7 +20,10 @@ func (r *Router) Complete(ctx context.Context, req *adapter.ChatRequest) (Attemp
 	result, err := r.Attempts(ctx, r.cfg.MaxAttempts, req, func(lease *Lease, _ AttemptInfo) error {
 		start := time.Now()
 		var err error
-		response, err = lease.Upstream.Provider.ChatCompletion(ctx, req)
+		callCtx, span := observability.Upstream(ctx, lease.Upstream.Config.Name)
+		defer span.End()
+		response, err = lease.Upstream.Provider.ChatCompletion(callCtx, req)
+		observability.SpanError(span, err)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

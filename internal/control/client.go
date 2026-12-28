@@ -6,6 +6,7 @@ import (
 
 	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
 	"github.com/fluxgate/fluxgate/internal/ledger"
+	"github.com/fluxgate/fluxgate/internal/observability"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -37,7 +38,7 @@ func NewClient(addr string, timeout time.Duration) (*Client, error) {
 	}
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 10 * time.Second}),
-		grpc.WithUnaryInterceptor(bounded))
+		grpc.WithChainUnaryInterceptor(bounded, observability.UnaryClient))
 	if err != nil {
 		return nil, err
 	}

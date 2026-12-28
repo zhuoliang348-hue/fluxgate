@@ -60,7 +60,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	defer bill.finish(m)
+	defer bill.finish(ctx, m)
 	req.Headers = r.Header.Clone()
 	req.Headers.Del("Authorization")
 	req.Headers.Set("X-Request-ID", observability.RequestID(ctx))
@@ -87,7 +87,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		result, err := s.attempts(ctx, &req, func(lease *router.Lease, meta cache.Result) error {
-			return forwardStream(w, r, lease, &req, meta)
+			return s.forwardStream(w, r, lease, &req, meta)
 		})
 		if err != nil {
 			publish(w, m, result)
@@ -178,8 +178,11 @@ func (s *Server) attempts(ctx context.Context, req *adapter.ChatRequest, call fu
 	return cache.Result{Upstream: meta.Upstream, Attempts: meta.Attempts}, err
 }
 
-func forwardStream(w http.ResponseWriter, r *http.Request, lease *router.Lease, req *adapter.ChatRequest, meta cache.Result) error {
-	ctx, cancel := context.WithCancel(r.Context())
+func (s *Server) forwardStream(w http.ResponseWriter, r *http.Request, lease *router.Lease, req *adapter.ChatRequest, meta cache.Result) (resultErr error) {
+	parent, span := observability.Upstream(r.Context(), meta.Upstream)
+	defer span.End()
+	defer func() { observability.SpanError(span, resultErr) }()
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	start := time.Now()
 	stream, err := lease.Upstream.Provider.ChatCompletionStream(ctx, req)
@@ -213,7 +216,7 @@ func forwardStream(w http.ResponseWriter, r *http.Request, lease *router.Lease, 
 		if chunk.Usage != nil {
 			m.Usage = *chunk.Usage
 		}
-		if writeEvent(w, chunk) != nil {
+		if s.writeEvent(w, chunk) != nil {
 			m.Error = "write_failed"
 			return nil
 		}
@@ -223,7 +226,7 @@ func forwardStream(w http.ResponseWriter, r *http.Request, lease *router.Lease, 
 			m.Error = "canceled"
 			return nil
 		case errors.Is(err, io.EOF):
-			if writeEvent(w, nil) != nil {
+			if s.writeEvent(w, nil) != nil {
 				m.Error = "write_failed"
 				return nil
 			}
@@ -232,8 +235,9 @@ func forwardStream(w http.ResponseWriter, r *http.Request, lease *router.Lease, 
 		case err != nil:
 			e := adapter.AsProviderError(err)
 			m.Error = e.Code
+			observability.SpanError(span, err)
 			outcome = circuitbreaker.OutcomeFailure
-			_ = writeEvent(w, httpapi.ErrorBody{Error: e})
+			_ = s.writeEvent(w, httpapi.ErrorBody{Error: e})
 			return nil
 		}
 	}
@@ -249,6 +253,14 @@ func writeEvent(w http.ResponseWriter, event any) error {
 			eventBuffers.Put(buf)
 		}
 	}()
+	return encodeEvent(w, event, buf)
+}
+
+func writeUnpooled(w http.ResponseWriter, event any) error {
+	return encodeEvent(w, event, new(bytes.Buffer))
+}
+
+func encodeEvent(w http.ResponseWriter, event any, buf *bytes.Buffer) error {
 	buf.WriteString("data: ")
 	if event == nil {
 		buf.WriteString("[DONE]")

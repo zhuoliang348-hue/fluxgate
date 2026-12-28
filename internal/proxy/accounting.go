@@ -19,6 +19,7 @@ import (
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/ratelimit"
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type services struct {
@@ -128,6 +129,7 @@ func (s *Server) listModels(w http.ResponseWriter, r *http.Request) {
 // A charge belongs to one HTTP request. Only the shared loader's owner
 // reserves upstream funds. Every admitted caller emits its own usage event.
 type charge struct {
+	metrics   *observability.Registry
 	svc       *services
 	principal auth.Principal
 	id, model string
@@ -153,6 +155,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request, req *adapter.Chat
 	}
 	d := svc.limiter.Consume(r.Context(), p.KeyID, p.RPMLimit, p.TPMLimit, tokens)
 	if !d.Allowed {
+		observability.RequestMetrics(r.Context()).Rejection = d.Reason
 		h := w.Header()
 		h.Set("Retry-After", strconv.FormatInt(max(1, (d.RetryAfterMS+999)/1000), 10))
 		h.Set("X-RateLimit-Remaining-Requests", strconv.FormatInt(d.RemainingRequests, 10))
@@ -165,7 +168,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request, req *adapter.Chat
 		id = rand.Text()
 	}
 	w.Header().Set("X-FluxGate-Usage-ID", id)
-	return &charge{svc: svc, principal: p, id: id, model: req.Model, start: observability.RequestMetrics(r.Context()).StartedAt(), estimate: estimate, decision: d}, nil
+	return &charge{metrics: s.metrics, svc: svc, principal: p, id: id, model: req.Model, start: observability.RequestMetrics(r.Context()).StartedAt(), estimate: estimate, decision: d}, nil
 }
 
 func (c *charge) reserve(ctx context.Context) error {
@@ -193,11 +196,11 @@ func (c *charge) reserve(ctx context.Context) error {
 	return nil
 }
 
-func (c *charge) finish(m *observability.Metrics) {
+func (c *charge) finish(parent context.Context, m *observability.Metrics) {
 	if c == nil {
 		return
 	}
-	ctx := context.Background()
+	ctx := context.WithoutCancel(parent)
 	var actual int64
 	var pending func(context.Context, *ledger.UsageEvent) error
 	if c.reserved {
@@ -229,8 +232,13 @@ func (c *charge) finish(m *observability.Metrics) {
 		m.CostMicros, err = finalize(ctx)
 		if err != nil {
 			c.svc.log.Warn("retrying quota finalization", "request_id", c.id)
+			parentSpan := trace.SpanFromContext(parent)
 			pending = func(ctx context.Context, e *ledger.UsageEvent) error {
-				cost, err := finalize(ctx)
+				retryCtx := trace.ContextWithSpan(ctx, parentSpan)
+				cost, err := finalize(retryCtx)
+				if err == nil {
+					c.metrics.Charge(c.model, cost)
+				}
 				e.CostMicros = cost
 				return err
 			}

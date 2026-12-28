@@ -7,6 +7,7 @@ import (
 
 	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
 	"github.com/fluxgate/fluxgate/internal/ledger"
+	"github.com/fluxgate/fluxgate/internal/observability"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -20,7 +21,11 @@ type service struct {
 }
 
 func NewServer(store ledger.Store) *grpc.Server {
-	srv := grpc.NewServer()
+	return NewTracedServer(store, nil)
+}
+
+func NewTracedServer(store ledger.Store, tracing *observability.Tracing) *grpc.Server {
+	srv := grpc.NewServer(grpc.UnaryInterceptor(tracing.UnaryServer))
 	pb.RegisterControlServiceServer(srv, &service{store: store})
 	h := health.NewServer()
 	h.SetServingStatus(pb.ControlService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
