@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
+	"github.com/fluxgate/fluxgate/internal/ledger"
+	"github.com/fluxgate/fluxgate/internal/ratelimit"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -26,6 +28,28 @@ type Config struct {
 	CircuitBreaker CircuitBreakerConfig `yaml:"circuit_breaker"`
 	Cache          CacheConfig          `yaml:"cache"`
 	Proxy          ProxyConfig          `yaml:"proxy"`
+	Auth           AuthConfig           `yaml:"auth"`
+	Control        ControlConfig        `yaml:"control"`
+	Redis          RedisConfig          `yaml:"redis"`
+	RateLimit      RateLimitConfig      `yaml:"ratelimit"`
+	Pricing        ledger.Pricing       `yaml:"pricing"`
+	Ledger         ledger.FlushConfig   `yaml:"ledger"`
+}
+
+type AuthConfig struct {
+	Enabled  bool          `yaml:"enabled"`
+	CacheTTL time.Duration `yaml:"cache_ttl"`
+}
+type ControlConfig struct {
+	Addr    string        `yaml:"addr"`
+	Timeout time.Duration `yaml:"timeout"`
+}
+type RedisConfig struct {
+	Addr    string        `yaml:"addr"`
+	Timeout time.Duration `yaml:"timeout"`
+}
+type RateLimitConfig struct {
+	DegradeMode string `yaml:"degrade_mode"`
 }
 
 type CircuitBreakerConfig = circuitbreaker.Config
@@ -57,6 +81,12 @@ func Defaults() Config {
 		CircuitBreaker: circuitbreaker.DefaultConfig(),
 		Cache:          CacheConfig{Enabled: true, MaxEntries: 1024, MaxBytes: 32 << 20, DefaultTTL: time.Minute, RequireZeroTemp: true},
 		Proxy:          ProxyConfig{AllowMockHeaders: new(true)},
+		Auth:           AuthConfig{CacheTTL: 10 * time.Second},
+		Control:        ControlConfig{Addr: "127.0.0.1:9092", Timeout: 2 * time.Second},
+		Redis:          RedisConfig{Timeout: 100 * time.Millisecond},
+		RateLimit:      RateLimitConfig{DegradeMode: ratelimit.LocalFallback},
+		Pricing:        ledger.Pricing{Default: ledger.Price{PromptMicrosPer1K: 1000, CompletionMicrosPer1K: 2000}, DefaultMaxTokens: 1024},
+		Ledger:         ledger.DefaultFlushConfig(),
 	}
 }
 
@@ -139,6 +169,25 @@ func (c Config) Validate() error {
 		return errors.New("logging.format must be json or text")
 	}
 	t := c.Transport
+	if c.Auth.Enabled {
+		if c.Auth.CacheTTL <= 0 || c.Control.Addr == "" || c.Control.Timeout <= 0 {
+			return errors.New("auth requires a positive cache_ttl and control address and timeout")
+		}
+		if c.Ledger.QueueSize <= 0 || c.Ledger.BatchSize <= 0 || c.Ledger.FlushInterval <= 0 {
+			return errors.New("ledger queue_size, batch_size and flush_interval must be positive")
+		}
+		if c.Pricing.Validate() != nil {
+			return errors.New("invalid pricing or default_max_tokens")
+		}
+		switch c.RateLimit.DegradeMode {
+		case ratelimit.LocalFallback, ratelimit.FailOpen, ratelimit.FailClosed:
+		default:
+			return errors.New("invalid ratelimit.degrade_mode")
+		}
+	}
+	if c.Redis.Addr != "" && c.Redis.Timeout <= 0 {
+		return errors.New("redis.timeout must be positive")
+	}
 	r, b, l := c.Routing, c.CircuitBreaker, c.Cache
 	if r.Strategy != "weighted_rr" && r.Strategy != "ewma" {
 		return errors.New("routing.strategy must be ewma or weighted_rr")

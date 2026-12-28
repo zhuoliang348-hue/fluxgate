@@ -1,0 +1,22 @@
+name: fluxgate-m3
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:16379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  postgres:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:15432:5432"]
+    environment:
+      POSTGRES_DB: fluxgate
+      POSTGRES_USER: fluxgate
+      POSTGRES_PASSWORD: fluxgate
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fluxgate", "-d", "fluxgate"]
+      interval: 2s
+      timeout: 2s
+      retries: 20

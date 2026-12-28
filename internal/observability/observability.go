@@ -49,6 +49,9 @@ func RequestIDMiddleware(next http.Handler) http.Handler {
 
 // Metrics belongs to a single request handler and is read when that handler returns.
 type Metrics struct {
+	TenantID               string
+	CostMicros             int64
+	Status                 int
 	start                  time.Time
 	Stream                 bool
 	Model, Upstream, Error string
@@ -58,7 +61,8 @@ type Metrics struct {
 	Usage                  adapter.Usage
 }
 
-func (m *Metrics) FirstChunk() { m.TTFT = time.Since(m.start) }
+func (m *Metrics) FirstChunk()          { m.TTFT = time.Since(m.start) }
+func (m *Metrics) StartedAt() time.Time { return m.start }
 
 func RequestMetrics(ctx context.Context) *Metrics {
 	m, _ := ctx.Value(metricsKey{}).(*Metrics)
@@ -93,7 +97,7 @@ func (w *recorder) FlushError() error {
 func AccessLog(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &recorder{ResponseWriter: w}
-		m := &Metrics{start: time.Now()}
+		m := &Metrics{start: time.Now(), Status: http.StatusOK}
 		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), metricsKey{}, m)))
 		if rec.status == 0 {
 			rec.status = 200
@@ -102,6 +106,7 @@ func AccessLog(log *slog.Logger, next http.Handler) http.Handler {
 			"request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path,
 			"status", rec.status, "stream", m.Stream, "model", m.Model, "upstream", m.Upstream,
 			"attempts", m.Attempts, "cache_status", m.CacheStatus,
+			"tenant_id", m.TenantID, "cost_micros", m.CostMicros,
 			"ttft_ms", float64(m.TTFT)/float64(time.Millisecond), "total_ms", float64(time.Since(m.start))/float64(time.Millisecond),
 			"prompt_tokens", m.Usage.PromptTokens, "completion_tokens", m.Usage.CompletionTokens,
 			"total_tokens", m.Usage.TotalTokens, "error", m.Error)

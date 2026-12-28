@@ -30,6 +30,10 @@ func (g *Group) Waiters(key string) int {
 }
 
 func (g *Group) Do(ctx context.Context, key string, fn Loader) (Result, error) {
+	return g.do(ctx, key, false, fn)
+}
+
+func (g *Group) do(ctx context.Context, key string, track bool, fn Loader) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
@@ -58,9 +62,16 @@ func (g *Group) Do(ctx context.Context, key string, fn Loader) (Result, error) {
 			f.cancel()
 		}
 		g.mu.Unlock()
+		if track && leader {
+			<-f.done
+			return f.result, ctx.Err()
+		}
 		return Result{}, ctx.Err()
 	case <-f.done:
 		if err := ctx.Err(); err != nil {
+			if track && leader {
+				return f.result, err
+			}
 			return Result{}, err
 		}
 		if f.panicValue != nil {

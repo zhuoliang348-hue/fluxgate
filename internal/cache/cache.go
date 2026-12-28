@@ -16,6 +16,10 @@ import (
 // Key returns an empty key for invalid JSON. Reorder every nested object,
 // including raw vendor fields, without rounding large integer seeds to float64.
 func Key(req *adapter.ChatRequest) string {
+	return KeyWithTenant("", req)
+}
+
+func KeyWithTenant(tenantID string, req *adapter.ChatRequest) string {
 	raw, err := json.Marshal(struct {
 		Model       string                `json:"model"`
 		Messages    []adapter.ChatMessage `json:"messages"`
@@ -29,6 +33,9 @@ func Key(req *adapter.ChatRequest) string {
 	v := jsontext.Value(raw)
 	if v.Format(jsontext.ReorderRawObjects(true)) != nil {
 		return ""
+	}
+	if tenantID != "" {
+		v = append(append([]byte(tenantID), 0), v...)
 	}
 	sum := sha256.Sum256(v)
 	return hex.EncodeToString(sum[:])
@@ -76,6 +83,16 @@ func (c *Cache) Waiters(key string) int { return c.flights.Waiters(key) }
 // Do fails open on storage errors. A second lookup covers a miss that was
 // preempted just before another flight published and retired.
 func (c *Cache) Do(ctx context.Context, key string, fn Loader) (Result, error) {
+	return c.do(ctx, key, fn, false)
+}
+
+// DoTracked keeps the owner alive until its private accounting callback has
+// finished, including when another waiter outlives the initiating HTTP client.
+func (c *Cache) DoTracked(ctx context.Context, key string, fn Loader) (Result, error) {
+	return c.do(ctx, key, fn, true)
+}
+
+func (c *Cache) do(ctx context.Context, key string, fn Loader, track bool) (Result, error) {
 	lookup := func(ctx context.Context) (Result, bool) {
 		data, ok, err := c.store.Get(ctx, key)
 		return Result{Data: data, Upstream: "cache", Hit: true}, ok && err == nil
@@ -83,7 +100,7 @@ func (c *Cache) Do(ctx context.Context, key string, fn Loader) (Result, error) {
 	if hit, ok := lookup(ctx); ok {
 		return hit, nil
 	}
-	return c.flights.Do(ctx, key, func(shared context.Context) (Result, error) {
+	return c.flights.do(ctx, key, track, func(shared context.Context) (Result, error) {
 		if hit, ok := lookup(shared); ok {
 			return hit, nil
 		}

@@ -3,6 +3,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -24,7 +25,8 @@ const maxBody = 2 << 20
 
 func fail(w http.ResponseWriter, r *http.Request, err error) {
 	e := adapter.AsProviderError(err)
-	observability.RequestMetrics(r.Context()).Error = e.Code
+	m := observability.RequestMetrics(r.Context())
+	m.Error, m.Status = e.Code, e.StatusCode
 	httpapi.WriteError(w, e)
 }
 
@@ -53,9 +55,37 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.Model, m.Stream = req.Model, req.Stream
+	bill, err := s.begin(w, r, &req)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	defer bill.finish(m)
 	req.Headers = r.Header.Clone()
+	req.Headers.Del("Authorization")
 	req.Headers.Set("X-Request-ID", observability.RequestID(ctx))
 	if req.Stream {
+		if bill != nil {
+			// Ask for the metering frame while preserving vendor options.
+			opts := map[string]jsontext.Value{}
+			if len(req.StreamOptions) > 0 && json.Unmarshal(req.StreamOptions, &opts) != nil {
+				fail(w, r, adapter.NewError(400, "invalid_request_error", "invalid_stream_options", "Invalid stream_options"))
+				return
+			}
+			if opts == nil {
+				opts = make(map[string]jsontext.Value)
+			}
+			opts["include_usage"] = jsontext.Value("true")
+			req.StreamOptions, err = json.Marshal(opts)
+			if err != nil {
+				fail(w, r, err)
+				return
+			}
+		}
+		if err := bill.reserve(ctx); err != nil {
+			fail(w, r, err)
+			return
+		}
 		result, err := s.attempts(ctx, &req, func(lease *router.Lease, meta cache.Result) error {
 			return forwardStream(w, r, lease, &req, meta)
 		})
@@ -68,10 +98,17 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 
 	var key string
 	if s.cache != nil && cache.Eligible(&req, s.requireZero) {
-		key = cache.Key(&req)
+		key = cache.KeyWithTenant(m.TenantID, &req)
 	}
 	if key == "" {
+		if err := bill.reserve(ctx); err != nil {
+			fail(w, r, err)
+			return
+		}
 		meta, response, err := s.complete(ctx, &req)
+		if bill != nil && response != nil && response.Usage != nil {
+			bill.usage = *response.Usage
+		}
 		publish(w, m, meta)
 		if err != nil {
 			fail(w, r, err)
@@ -86,8 +123,18 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	// A shared load can outlive its initiating handler. Never capture that
 	// handler's ResponseWriter or mutate its request metrics in the loader.
 	m.CacheStatus = "MISS"
-	result, err := s.cache.Do(ctx, key, func(shared context.Context) (cache.Result, error) {
+	load := s.cache.Do
+	if bill != nil {
+		load = s.cache.DoTracked
+	}
+	result, err := load(ctx, key, func(shared context.Context) (cache.Result, error) {
+		if err := bill.reserve(shared); err != nil {
+			return cache.Result{}, err
+		}
 		meta, response, err := s.complete(shared, &req)
+		if bill != nil && response != nil && response.Usage != nil {
+			bill.usage = *response.Usage
+		}
 		if err == nil {
 			meta.Data, err = json.Marshal(response)
 		}

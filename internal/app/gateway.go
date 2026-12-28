@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/config"
+	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/mockllm"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/proxy"
@@ -77,17 +78,26 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 		go func() { exited <- srv.Serve(ln) }()
 		log.Info("mock listening", "addr", ln.Addr().String())
 	}
-	gateway, err := proxy.NewServer(cfg, log)
+	var opts proxy.Options
+	if demo && cfg.Auth.Enabled {
+		store := ledger.NewMemStore()
+		if err := seedDemo(ctx, store); err != nil {
+			return err
+		}
+		opts.Store = store
+	}
+	gateway, err := proxy.NewServerWithOptions(cfg, log, opts)
 	if err != nil {
 		return err
 	}
 	ln, err := net.Listen("tcp", cfg.Server.ListenAddr)
 	if err != nil {
+		_ = gateway.Shutdown(context.Background())
 		return err
 	}
 	go func() { exited <- gateway.Serve(ln) }()
 	log.Info("gateway listening", "addr", ln.Addr().String())
-	if demo {
+	if demo && !cfg.Auth.Enabled {
 		fmt.Printf("curl -N http://%s/v1/chat/completions -H 'Content-Type: application/json' -d '%s'\n", ln.Addr(), `{"model":"mock-gpt","messages":[{"role":"user","content":"hello"}],"stream":true}`)
 	}
 	select {

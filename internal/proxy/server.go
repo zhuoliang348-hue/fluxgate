@@ -15,25 +15,28 @@ import (
 	"github.com/fluxgate/fluxgate/internal/cache"
 	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/config"
-	"github.com/fluxgate/fluxgate/internal/httpapi"
+	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/router"
 )
 
 type Options struct {
+	Store ledger.Store
 	Clock func() time.Time
 	Cache *cache.Cache
 }
 
 type Server struct {
-	http         *http.Server
-	drainTimeout time.Duration
-	router       *router.Router
-	maxAttempts  int
-	cache        *cache.Cache
-	requireZero  bool
-	models       []string
-	clients      []*openai.Client
+	services      *services
+	closeServices func() error
+	http          *http.Server
+	drainTimeout  time.Duration
+	router        *router.Router
+	maxAttempts   int
+	cache         *cache.Cache
+	requireZero   bool
+	models        []string
+	clients       []*openai.Client
 
 	// Admission and the transition to draining must be atomic with respect to
 	// each other. The listener stays open for probes while existing chats finish.
@@ -52,10 +55,17 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 		return nil, err
 	}
 	s := &Server{maxAttempts: c.Routing.MaxAttempts, requireZero: c.Cache.RequireZeroTemp, drained: make(chan struct{}), drainTimeout: c.Server.ShutdownDrainTimeout}
+	if err := s.configure(c, opts, log); err != nil {
+		return nil, err
+	}
 	if c.Cache.Enabled {
 		s.cache = opts.Cache
 		if s.cache == nil {
-			s.cache = cache.New(cache.NewLRU(c.Cache.MaxEntries, c.Cache.MaxBytes, opts.Clock), c.Cache.DefaultTTL)
+			var store cache.Store = cache.NewLRU(c.Cache.MaxEntries, c.Cache.MaxBytes, opts.Clock)
+			if s.services != nil && s.services.redis != nil {
+				store = cache.NewTieredStoreWithTimeout(store, cache.NewRedisStore(s.services.redis), c.Cache.DefaultTTL, c.Redis.Timeout)
+			}
+			s.cache = cache.New(store, c.Cache.DefaultTTL)
 		}
 	}
 	var upstreams []*router.Upstream
@@ -78,8 +88,8 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 		}
 		w.WriteHeader(200)
 	})
-	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, r *http.Request) { httpapi.WriteModels(w, s.models) })
-	mux.HandleFunc("POST /v1/chat/completions", s.chat)
+	mux.HandleFunc("GET /v1/models", s.protect(s.listModels))
+	mux.HandleFunc("POST /v1/chat/completions", s.protect(s.chat))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		status := 404
 		switch r.URL.Path {
@@ -147,12 +157,15 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	select {
 	case <-s.drained:
 		if err := s.http.Shutdown(ctx); err == nil {
-			return nil
+			return s.shutdownServices(ctx)
 		} else if ctx.Err() == nil {
-			return err
+			return errors.Join(err, s.shutdownServices(ctx))
 		}
 	case <-ctx.Done():
 	}
 	_ = s.http.Close()
+	if s.services != nil {
+		go func() { <-s.drained; _ = s.shutdownServices(context.Background()) }()
+	}
 	return ctx.Err()
 }

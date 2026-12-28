@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package fluxgate.control.v1;
+option go_package = "github.com/fluxgate/fluxgate/api/proto/control/v1;controlv1";
+
+service ControlService {
+  rpc ValidateAPIKey(ValidateAPIKeyRequest) returns (ValidateAPIKeyResponse);
+  rpc ReserveQuota(ReserveQuotaRequest) returns (ReserveQuotaResponse);
+  rpc SettleQuota(SettleQuotaRequest) returns (SettleQuotaResponse);
+  rpc RefundQuota(RefundQuotaRequest) returns (RefundQuotaResponse);
+  rpc IngestUsageBatch(IngestUsageBatchRequest) returns (IngestUsageBatchResponse);
+  rpc GetTenantBalance(GetTenantBalanceRequest) returns (GetTenantBalanceResponse);
+}
+
+message ValidateAPIKeyRequest { string key_hash = 1; }
+message ValidateAPIKeyResponse {
+  bool valid = 1;
+  bool revoked = 2;
+  string tenant_id = 3;
+  string key_id = 4;
+  int64 rpm_limit = 5;
+  int64 tpm_limit = 6;
+  int64 balance_micros = 7;
+  repeated string allowed_models = 8;
+}
+message ReserveQuotaRequest {
+  string request_id = 1;
+  string tenant_id = 2;
+  string key_id = 3;
+  string model = 4;
+  int64 estimated_micros = 5;
+}
+message ReserveQuotaResponse {
+  bool reserved = 1;
+  bool already_exists = 2;
+  int64 remaining_balance_micros = 3;
+  string error_code = 4;
+}
+message SettleQuotaRequest {
+  string request_id = 1;
+  int64 actual_micros = 2;
+  int64 prompt_tokens = 3;
+  int64 completion_tokens = 4;
+}
+message SettleQuotaResponse {
+  bool settled = 1;
+  int64 refunded_micros = 2;
+  int64 extra_charged_micros = 3;
+  int64 remaining_balance_micros = 4;
+}
+message RefundQuotaRequest {
+  string request_id = 1;
+  string reason = 2;
+}
+message RefundQuotaResponse {
+  bool refunded = 1;
+  int64 refunded_micros = 2;
+  int64 remaining_balance_micros = 3;
+}
+message UsageEvent {
+  string request_id = 1;
+  string tenant_id = 2;
+  string key_id = 3;
+  string model = 4;
+  string upstream = 5;
+  bool stream = 6;
+  int32 status_code = 7;
+  int32 attempts = 8;
+  string cache_status = 9;
+  int64 prompt_tokens = 10;
+  int64 completion_tokens = 11;
+  int64 total_tokens = 12;
+  int64 cost_micros = 13;
+  int64 ttft_ms = 14;
+  int64 total_ms = 15;
+  string error_code = 16;
+  int64 created_at_unix_ms = 17;
+}
+message IngestUsageBatchRequest { repeated UsageEvent events = 1; }
+message IngestUsageBatchResponse { int64 inserted = 1; }
+message GetTenantBalanceRequest { string tenant_id = 1; }
+message GetTenantBalanceResponse {
+  int64 balance_micros = 1;
+  int64 reserved_micros = 2;
+  int64 total_settled_micros = 3;
+  int64 usage_event_count = 4;
+}

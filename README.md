@@ -1,6 +1,6 @@
 # FluxGate
 
-FluxGate 是一个用 Go 编写的 OpenAI 兼容网关。M2 在逐帧 SSE、访问日志、停机排空和故障模拟的基础上，支持多上游路由、独立熔断、首帧前故障转移和进程内响应缓存。
+FluxGate 是一个用 Go 编写的 OpenAI 兼容网关，支持 JSON、逐帧 SSE、多上游路由、熔断、首帧前故障转移和缓存。M3 增加多租户鉴权、Redis 双维限流、预扣与结算、gRPC 控制面、PostgreSQL 批量入账及跨实例缓存。默认仍可在本机直接运行 M1/M2 示例。
 
 ## 本地启动
 
@@ -28,18 +28,64 @@ go run ./cmd/mockllm -addr 127.0.0.1:9091
 go run ./cmd/gateway -config configs/gateway.example.yaml
 ```
 
+## 启用 M3
+
+将 [示例配置](configs/gateway.example.yaml) 复制成 `configs/gateway.yaml`，把 `auth.enabled` 改为 `true`。本地单进程可保留空的 `redis.addr`，使用内存账本、本地限流和 L1 缓存。在请求终端用 PowerShell 生成一次性演示密钥。下面的命令只显示 SHA-256 小写十六进制摘要，密钥保存在当前终端的 `$key` 变量中。
+
+```powershell
+$key = [Guid]::NewGuid().ToString('N')
+$sha = [Security.Cryptography.SHA256]::Create()
+[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))).Replace('-', '').ToLowerInvariant()
+$sha.Dispose()
+```
+
+另开一个服务终端，执行 `$env:FLUXGATE_BOOTSTRAP_KEY_HASH = Read-Host 'SHA-256'` 并粘贴上一步的摘要。单机演示可直接执行 `go run ./cmd/allinone -config configs/gateway.yaml`，然后跳到第 3 步。要使用独立控制面和真实中间件，将 `redis.addr` 设为 `127.0.0.1:16379`，按下面的顺序在仓库根目录启动。
+
+1. 在设置了摘要的服务终端启动 Redis、PostgreSQL 和控制面。
+
+   ```powershell
+   docker compose -f deploy/docker-compose.yml up -d --wait
+   $env:FLUXGATE_PG_DSN = 'postgres://fluxgate:fluxgate@127.0.0.1:15432/fluxgate?sslmode=disable'
+   go run ./cmd/control -listen 127.0.0.1:9092
+   ```
+
+2. 另开两个终端，分别运行 `go run ./cmd/mockllm -addr 127.0.0.1:9090` 和 `go run ./cmd/gateway -config configs/gateway.yaml`。
+3. 回到生成密钥的请求终端。不要把正式密钥写进配置文件或命令历史。
+
+   ```powershell
+   $headers = @{Authorization = "Bearer $key"}
+   Invoke-RestMethod http://127.0.0.1:8080/v1/models -Headers $headers
+   $body = '{"model":"mock-gpt","messages":[{"role":"user","content":"hi"}],"temperature":0,"max_tokens":8}'
+   1..2 | ForEach-Object {
+       $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/v1/chat/completions -Method Post -ContentType application/json -Headers $headers -Body $body
+       $r.Headers['X-FluxGate-Cache']
+   }
+   ```
+
+首次使用空缓存应依次看到 `MISS` 与 `HIT`。结束时先用 Ctrl+C 停网关，等事件排空，再停控制面和 Mock。临时测试库可用 `docker compose -f deploy/docker-compose.yml down -v` 删除容器和数据卷。
+
+控制面读取 `FLUXGATE_PG_DSN` 后会自动迁移，未设置时使用内存存储。`FLUXGATE_BOOTSTRAP_KEY_HASH` 只用于本地初始化 `demo` 租户（10 USD、120 RPM、120,000 TPM）。已有密钥不会因重启重新启用。独立租户可通过 `ledger.Provisioner.SeedKey` 初始化，或按 [迁移表结构](migrations/001_init.sql) 写入租户和密钥摘要。演示控制面使用明文 gRPC 和标准健康检查，只应放在受信网络内。Compose 仅绑定本机回环端口。
+
+### 鉴权、限流与账务语义
+
+- 鉴权开启后，聊天和模型列表要求单个 `Authorization: Bearer <key>`，两个探针保持开放。密钥无效返回 401，吊销或越权模型返回 403。模型列表按允许范围过滤。成功验证结果默认缓存 10 秒，因此吊销最多有一个缓存周期的延迟。日志包含 `tenant_id` 和 `cost_micros`。客户端自带的 `X-Request-ID` 仅作跟踪，账务使用服务端生成的 `X-FluxGate-Usage-ID`，避免重复跟踪 ID 绕过扣款。
+- 每把密钥共享两只连续补充的令牌桶，某维限额为 0 表示该维不限。Redis 使用服务器时间，Lua 在单次调用中检查 RPM 与预估 TPM。超限返回 429、`Retry-After` 及 `X-RateLimit-Remaining-Requests`、`X-RateLimit-Remaining-Tokens`。默认 `local_fallback` 在故障时使用进程内独立额度，跨实例全局上限在降级期间无法保证。`fail_open` 放行，`fail_closed` 拒绝。空 Redis 地址也走所选降级策略。
+- `pricing.default` 给出每千 Token 的整数微美元单价，`pricing.models.<模型名>` 可分别覆盖 `prompt_micros_per_1k` 和 `completion_micros_per_1k`。每条消息按角色、内容与扩展字段每 4 字节向上取整再加 1 个 Token 估算，加上 `max_tokens` 或 `pricing.default_max_tokens`。输入与输出费用相加后向上取整到微美元。估算与模型分词结果可能有差异。
+- 余额不足返回 402 `insufficient_quota`。仅回源者预扣，共享加载跟随者和缓存命中均记录零费用。SSE 自动请求用量帧。按上游用量退差额或补扣，补扣最多用尽可用余额。预扣记录保留真实计价金额，账户累计与事件费用记录实际扣款。上游未提供用量时全额退回，接入前需确认供应商支持用量上报。
+- 每个通过限流的聊天请求产生一条事件，默认队列容量 4096，满 64 条或到 500 ms 批量提交。满队列会等待，停机先等请求完成再排空。终态 RPC 或批写瞬态故障按幂等 ID 有限重试，耗尽后停机会报告错误。内存队列不提供进程崩溃或长期断连下的持久投递保证。
+
 ## 请求路径
 
 ```text
-HTTP client → Request ID → Access log → Panic recovery → proxy
+HTTP client → Request ID → Access log → Panic recovery → optional auth + RPM/TPM
                                                           ↓
-                                    eligible JSON → L1 cache → HIT
+                             eligible JSON → tenant L1 / Redis L2 → HIT
                                                           ↓ MISS + singleflight
-                                       SSE / bypass → router → breaker ticket
+                                      SSE / bypass → reserve → router → breaker
                                                           ↓
                                               OpenAI client → upstream
                                                           ↓
-                                             JSON / SSE Flush → client
+                           JSON / SSE Flush → settle or refund → usage batch
 ```
 
 | 端点 | 行为 |
@@ -62,7 +108,7 @@ HTTP client → Request ID → Access log → Panic recovery → proxy
 - `base_url` 应包含 API 前缀，如 `https://example.com/v1`。适配器追加 `/chat/completions`。
 - 同一模型优先使用 `priority` 最小的健康组，同组候选全部不可用或已尝试后才降级。`weight` 须为正整数。
 - `timeout` 覆盖一次请求的完整上游生命周期，含读流。`shutdown_drain_timeout` 到期后强制关闭剩余连接。
-- `allinone` 将上游限定为内嵌 Mock，清空密钥并使用 `mock-gpt`。可用 `-mock-addr 127.0.0.1:0` 自动分配 Mock 端口。接入真实服务请使用 `gateway`。当前尚未实现入口鉴权，示例默认仅监听本机。
+- `allinone` 将上游限定为内嵌 Mock，清空上游密钥并使用 `mock-gpt`。可用 `-mock-addr 127.0.0.1:0` 自动分配 Mock 端口。接入真实服务请使用 `gateway`。示例默认仅监听本机。
 
 ### 路由、故障转移与熔断
 
@@ -74,10 +120,10 @@ M1 YAML 可直接加载。省略的 M2 字段按[示例配置](configs/gateway.e
 
 ### 缓存与响应头
 
-L1 缓存默认开启，最多 1,024 个响应、32 MiB 的响应体，TTL 为 60 秒。按最近最少使用顺序淘汰，读取时清理过期项，单个响应超过容量时跳过存储。键取模型、消息、温度、最大 Token 数和额外参数的规范 JSON 的 SHA-256，嵌套对象的字段顺序不影响命中。缓存当前只在单个进程内共享，重启后清空。
+L1 缓存默认开启，最多 1,024 个响应、32 MiB 的响应体，TTL 为 60 秒。按最近最少使用顺序淘汰，读取时清理过期项，单个响应超过容量时跳过存储。键取模型、消息、温度、最大 Token 数和额外参数的规范 JSON 的 SHA-256，嵌套对象的字段顺序不影响命中。鉴权开启后按租户隔离缓存和共享加载。配置 Redis 地址后，L1 未命中时查询共享 L2，按剩余有效期回填 L1。L2 读写错误放行，默认操作超时 100 ms。
 
 - 仅非流式请求可缓存。默认需要显式 `temperature: 0` 或请求头 `X-FluxGate-Cache: enable`。设置 `cache.require_zero_temp: false` 可放宽温度条件。`Cache-Control: no-cache` 或 `X-FluxGate-Cache: bypass` 优先跳过读写和合并。
-- 同键未命中请求共享一次上游调用，允许首个调用者独立取消。上游错误只传给当批等待者，不写缓存。键不包含请求头，测试故障时可显式绕过缓存。当前没有按租户隔离的缓存空间。
+- 同键未命中请求共享一次上游调用，允许首个调用者独立取消。上游错误只传给当批等待者，不写缓存。键不包含请求头，测试故障时可显式绕过缓存。
 
 | 聊天响应头 | 含义 |
 | --- | --- |
@@ -127,7 +173,21 @@ go test -race -count=1 -v ./tests/integration/...
 go test '-bench=.' -benchmem -benchtime=1s ./internal/circuitbreaker/... ./internal/router/... ./internal/cache/... ./internal/proxy/...
 ```
 
-使用 GNU Make 也可执行 `make build`、`make test`、`make race`、`make cover`、`make bench` 和 `make lint`。`make build` 向 `bin/` 输出三个命令，`make lint` 另需 golangci-lint v2。
+使用 GNU Make 也可执行 `make build`、`make test`、`make race`、`make cover`、`make bench` 和 `make lint`。`make build` 向 `bin/` 输出四个命令，`make lint` 另需 golangci-lint v2。修改 [控制协议](api/proto/control/v1/control.proto) 后运行 `make proto`，需安装 protoc、protoc-gen-go 和 protoc-gen-go-grpc。
+
+M3 的内存集成测试会启动回环 gRPC 和 miniredis。真实联调默认跳过，在专用测试库和 Redis 上按下面的命令执行。详细输出见 [M3 验收报告](docs/M3-acceptance.md)。
+
+```powershell
+docker compose -f deploy/docker-compose.yml up -d --wait
+try {
+    $env:FLUXGATE_TEST_REDIS_ADDR = '127.0.0.1:16379'
+    $env:FLUXGATE_TEST_PG_DSN = 'postgres://fluxgate:fluxgate@127.0.0.1:15432/fluxgate?sslmode=disable'
+    go test -race -v -count=1 -run '^TestM3Docker' ./tests/integration
+} finally {
+    docker compose -f deploy/docker-compose.yml down -v
+    Remove-Item Env:FLUXGATE_TEST_REDIS_ADDR, Env:FLUXGATE_TEST_PG_DSN
+}
+```
 
 [集成测试](tests/integration/m1_proxy_test.go) 使用真实回环 HTTP 连接。压测将同时建连数限制为 32，等 1,000 个客户端全部读到首帧、上游同时持有 1,000 条流后，才随机取消。每个用例清理服务和连接池后执行 `goleak.VerifyNone`。
 

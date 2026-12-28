@@ -1,4 +1,4 @@
-.PHONY: build test race cover bench lint
+.PHONY: build test race cover bench lint proto
 build:
 	go build -o bin/ ./cmd/...
 test:
@@ -10,7 +10,9 @@ cover:
 	go test -count=1 -coverprofile=coverage.out ./...
 	go tool cover -func=coverage.out
 bench:
-	go test -bench=. -benchmem -benchtime=1s ./internal/circuitbreaker/... ./internal/router/... ./internal/cache/... ./internal/proxy/...
+	go test -bench=. -benchmem -benchtime=1s ./internal/circuitbreaker/... ./internal/router/... ./internal/cache/... ./internal/proxy/... ./internal/auth ./internal/ratelimit ./internal/ledger
+proto:
+	protoc --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative api/proto/control/v1/control.proto
 lint:
 	go vet ./...
 	golangci-lint run ./...

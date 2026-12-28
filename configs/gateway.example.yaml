@@ -43,6 +43,29 @@ cache:
 proxy:
   allow_mock_headers: true # local demo only; disable in production
 
+# M3 is opt-in. Empty redis.addr keeps the local cache and local limiter.
+auth:
+  enabled: false
+  cache_ttl: 10s
+control:
+  addr: "127.0.0.1:9092"
+  timeout: 2s
+redis:
+  addr: "" # 127.0.0.1:16379 with deploy/docker-compose.yml
+  timeout: 100ms
+ratelimit:
+  degrade_mode: local_fallback # or fail_open, fail_closed
+pricing:
+  default_max_tokens: 1024
+  default:
+    prompt_micros_per_1k: 1000
+    completion_micros_per_1k: 2000
+  models: {}
+ledger:
+  queue_size: 4096
+  batch_size: 64
+  flush_interval: 500ms
+
 upstreams:
   - name: local-mock
     provider_type: openai
