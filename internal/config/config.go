@@ -1,0 +1,156 @@
+// Package config loads and validates the gateway configuration before any listener opens.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+type Config struct {
+	Server    ServerConfig     `yaml:"server"`
+	Logging   LoggingConfig    `yaml:"logging"`
+	Transport TransportConfig  `yaml:"transport"`
+	Upstreams []UpstreamConfig `yaml:"upstreams"`
+}
+
+type ServerConfig struct {
+	ListenAddr           string        `yaml:"listen_addr"`
+	ReadHeaderTimeout    time.Duration `yaml:"read_header_timeout"`
+	IdleTimeout          time.Duration `yaml:"idle_timeout"`
+	ShutdownDrainTimeout time.Duration `yaml:"shutdown_drain_timeout"`
+}
+
+type LoggingConfig struct {
+	Level  string `yaml:"level"`
+	Format string `yaml:"format"`
+}
+
+type TransportConfig struct {
+	MaxIdleConns          int           `yaml:"max_idle_conns"`
+	MaxIdleConnsPerHost   int           `yaml:"max_idle_conns_per_host"`
+	IdleConnTimeout       time.Duration `yaml:"idle_conn_timeout"`
+	ResponseHeaderTimeout time.Duration `yaml:"response_header_timeout"`
+	DialTimeout           time.Duration `yaml:"dial_timeout"`
+}
+
+type UpstreamConfig struct {
+	Name         string        `yaml:"name"`
+	ProviderType string        `yaml:"provider_type"`
+	BaseURL      string        `yaml:"base_url"`
+	APIKey       string        `yaml:"api_key"`
+	Models       []string      `yaml:"models"`
+	Weight       int           `yaml:"weight"`
+	Priority     int           `yaml:"priority"`
+	Timeout      time.Duration `yaml:"timeout"`
+}
+
+func Load(path string) (*Config, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	dec := yaml.NewDecoder(f)
+	dec.KnownFields(true)
+	var c Config
+	if err := dec.Decode(&c); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return nil, errors.New("expected exactly one YAML document")
+	}
+	if addr, ok := os.LookupEnv("FLUXGATE_LISTEN_ADDR"); ok {
+		c.Server.ListenAddr = addr
+	}
+	if level, ok := os.LookupEnv("FLUXGATE_LOG_LEVEL"); ok {
+		c.Logging.Level = level
+	}
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func validPort(s string) bool {
+	n, err := strconv.ParseUint(s, 10, 16)
+	return err == nil && n != 0
+}
+
+func (c Config) Validate() error {
+	host, port, err := net.SplitHostPort(c.Server.ListenAddr)
+	if err != nil || !validPort(port) || strings.ContainsAny(host, " \t\n/") {
+		return fmt.Errorf("server.listen_addr must be host:port with port 1..65535, got %q", c.Server.ListenAddr)
+	}
+	switch strings.ToLower(c.Logging.Level) {
+	case "debug", "info", "warn", "error":
+	default:
+		return errors.New("logging.level must be debug, info, warn or error")
+	}
+	switch c.Logging.Format {
+	case "json", "text":
+	default:
+		return errors.New("logging.format must be json or text")
+	}
+	t := c.Transport
+	if t.MaxIdleConns <= 0 || t.MaxIdleConnsPerHost <= 0 {
+		return errors.New("transport.max_idle_conns and max_idle_conns_per_host must be positive")
+	}
+	for _, v := range []struct {
+		field    string
+		duration time.Duration
+	}{
+		{"server.read_header_timeout", c.Server.ReadHeaderTimeout},
+		{"server.idle_timeout", c.Server.IdleTimeout},
+		{"server.shutdown_drain_timeout", c.Server.ShutdownDrainTimeout},
+		{"transport.idle_conn_timeout", t.IdleConnTimeout},
+		{"transport.response_header_timeout", t.ResponseHeaderTimeout},
+		{"transport.dial_timeout", t.DialTimeout},
+	} {
+		if v.duration <= 0 {
+			return fmt.Errorf("%s must be positive", v.field)
+		}
+	}
+	if len(c.Upstreams) == 0 {
+		return errors.New("upstreams must contain at least one provider")
+	}
+	seen := make(map[string]bool)
+	for i, u := range c.Upstreams {
+		if strings.TrimSpace(u.Name) == "" || seen[u.Name] {
+			return fmt.Errorf("upstreams[%d].name must be non-empty and unique", i)
+		}
+		seen[u.Name] = true
+		if u.ProviderType != "openai" {
+			return fmt.Errorf("upstreams[%d].provider_type must be openai", i)
+		}
+		base, err := url.Parse(u.BaseURL)
+		if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" ||
+			base.User != nil || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" ||
+			strings.HasSuffix(base.Host, ":") || (base.Port() != "" && !validPort(base.Port())) {
+			return fmt.Errorf("upstreams[%d].base_url must be an HTTP(S) URL without credentials, query or fragment", i)
+		}
+		if u.Timeout <= 0 {
+			return fmt.Errorf("upstreams[%d].timeout must be positive", i)
+		}
+		if u.Weight <= 0 || u.Priority < 0 {
+			return fmt.Errorf("upstreams[%d] requires weight > 0 and priority >= 0", i)
+		}
+		if len(u.Models) == 0 {
+			return fmt.Errorf("upstreams[%d].models cannot be empty", i)
+		}
+		for _, model := range u.Models {
+			if model == "" || strings.TrimSpace(model) != model {
+				return fmt.Errorf("upstreams[%d].models contains invalid name", i)
+			}
+		}
+	}
+	return nil
+}

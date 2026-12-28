@@ -1,0 +1,9 @@
+/bin/
+*.exe
+*.test
+*.out
+/coverage.html
+/configs/gateway.yaml
+.env
+.idea/
+.vscode/
