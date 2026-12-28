@@ -1,6 +1,7 @@
 package config
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,6 +72,25 @@ func TestValidation(t *testing.T) {
 		{"priority", func(c *Config) { c.Upstreams[0].Priority = -1 }},
 		{"models", func(c *Config) { c.Upstreams[0].Models = nil }},
 		{"models", func(c *Config) { c.Upstreams[0].Models = []string{" "} }},
+		{"strategy", func(c *Config) { c.Routing.Strategy = "random" }},
+		{"max_attempts", func(c *Config) { c.Routing.MaxAttempts = 0 }},
+		{"ewma_alpha", func(c *Config) { c.Routing.EWMAAlpha = math.NaN() }},
+		{"ewma_alpha", func(c *Config) { c.Routing.EWMAAlpha = 1.1 }},
+		{"ewma_floor_ms", func(c *Config) { c.Routing.EWMAFloorMS = 0 }},
+		{"ewma_floor_ms", func(c *Config) { c.Routing.EWMAFloorMS = math.Inf(1) }},
+		{"window", func(c *Config) { c.CircuitBreaker.Window = time.Nanosecond }},
+		{"buckets", func(c *Config) { c.CircuitBreaker.Buckets = 0 }},
+		{"min_requests", func(c *Config) { c.CircuitBreaker.MinRequests = -1 }},
+		{"failure_rate_threshold", func(c *Config) { c.CircuitBreaker.FailureRateThreshold = 0 }},
+		{"failure_rate_threshold", func(c *Config) { c.CircuitBreaker.FailureRateThreshold = 1.01 }},
+		{"consecutive_failures", func(c *Config) { c.CircuitBreaker.ConsecutiveFailures = 0 }},
+		{"open_timeout", func(c *Config) { c.CircuitBreaker.OpenTimeout = -1 }},
+		{"half_open_max_probes", func(c *Config) { c.CircuitBreaker.HalfOpenMaxProbes = 0 }},
+		{"half_open_success_threshold", func(c *Config) { c.CircuitBreaker.HalfOpenSuccessThreshold = 0 }},
+		{"slow_call_threshold", func(c *Config) { c.CircuitBreaker.SlowCallThreshold = -1 }},
+		{"max_entries", func(c *Config) { c.Cache.MaxEntries = 0 }},
+		{"max_bytes", func(c *Config) { c.Cache.MaxBytes = -1 }},
+		{"default_ttl", func(c *Config) { c.Cache.DefaultTTL = 0 }},
 	} {
 		t.Run(tc.field, func(t *testing.T) {
 			c := example(t)
@@ -79,5 +99,39 @@ func TestValidation(t *testing.T) {
 				t.Fatalf("want %s, got %v", tc.field, err)
 			}
 		})
+	}
+}
+
+func TestM1YAMLDefaultsAndExplicitValues(t *testing.T) {
+	exampleConfig := example(t)
+	raw, err := os.ReadFile("../../configs/gateway.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix, _, _ := strings.Cut(string(raw), "routing:")
+	_, upstreams, _ := strings.Cut(string(raw), "upstreams:")
+	first, _, _ := strings.Cut(upstreams, "  - name: backup")
+	path := filepath.Join(t.TempDir(), "m1.yaml")
+	load := func(sections string) (*Config, error) {
+		if err := os.WriteFile(path, []byte(prefix+sections+"upstreams:"+first), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return Load(path)
+	}
+	m1, err := load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m1.Upstreams) != 1 || m1.Routing != exampleConfig.Routing || m1.Cache != exampleConfig.Cache || m1.CircuitBreaker != exampleConfig.CircuitBreaker || !*m1.Proxy.AllowMockHeaders {
+		t.Fatal(m1)
+	}
+	c, err := load("proxy: {allow_mock_headers: false}\ncache: {enabled: false, require_zero_temp: false}\ncircuit_breaker: {enabled: false}\nrouting: {strategy: weighted_rr, ewma_alpha: 1}\n")
+	if err != nil || *c.Proxy.AllowMockHeaders || c.Cache.Enabled || c.Cache.RequireZeroTemp || c.CircuitBreaker.Enabled || c.Cache.MaxEntries != 1024 || c.Routing.MaxAttempts != 2 || c.Routing.Strategy != "weighted_rr" {
+		t.Fatal(c, err)
+	}
+	for _, invalid := range []string{"routing: {max_attempts: 0}", "cache: {enabled: false, max_bytes: 0}", "circuit_breaker: {enabled: false, buckets: 0}", "proxy: {bad_key: true}"} {
+		if _, err := load(invalid + "\n"); err == nil {
+			t.Fatal(invalid)
+		}
 	}
 }

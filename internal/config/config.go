@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/url"
 	"os"
@@ -12,14 +13,51 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"go.yaml.in/yaml/v3"
 )
 
 type Config struct {
-	Server    ServerConfig     `yaml:"server"`
-	Logging   LoggingConfig    `yaml:"logging"`
-	Transport TransportConfig  `yaml:"transport"`
-	Upstreams []UpstreamConfig `yaml:"upstreams"`
+	Server         ServerConfig         `yaml:"server"`
+	Logging        LoggingConfig        `yaml:"logging"`
+	Transport      TransportConfig      `yaml:"transport"`
+	Upstreams      []UpstreamConfig     `yaml:"upstreams"`
+	Routing        RoutingConfig        `yaml:"routing"`
+	CircuitBreaker CircuitBreakerConfig `yaml:"circuit_breaker"`
+	Cache          CacheConfig          `yaml:"cache"`
+	Proxy          ProxyConfig          `yaml:"proxy"`
+}
+
+type CircuitBreakerConfig = circuitbreaker.Config
+
+type RoutingConfig struct {
+	Strategy    string  `yaml:"strategy"`
+	MaxAttempts int     `yaml:"max_attempts"`
+	EWMAAlpha   float64 `yaml:"ewma_alpha"`
+	EWMAFloorMS float64 `yaml:"ewma_floor_ms"`
+}
+
+type CacheConfig struct {
+	Enabled         bool          `yaml:"enabled"`
+	MaxEntries      int           `yaml:"max_entries"`
+	MaxBytes        int64         `yaml:"max_bytes"`
+	DefaultTTL      time.Duration `yaml:"default_ttl"`
+	RequireZeroTemp bool          `yaml:"require_zero_temp"`
+}
+
+type ProxyConfig struct {
+	AllowMockHeaders *bool `yaml:"allow_mock_headers"`
+}
+
+// Defaults seeds only the optional sections. Decoding into it preserves
+// explicit false values and lets Validate reject explicit invalid zeros.
+func Defaults() Config {
+	return Config{
+		Routing:        RoutingConfig{Strategy: "ewma", MaxAttempts: 2, EWMAAlpha: 0.3, EWMAFloorMS: 1},
+		CircuitBreaker: circuitbreaker.DefaultConfig(),
+		Cache:          CacheConfig{Enabled: true, MaxEntries: 1024, MaxBytes: 32 << 20, DefaultTTL: time.Minute, RequireZeroTemp: true},
+		Proxy:          ProxyConfig{AllowMockHeaders: new(true)},
+	}
 }
 
 type ServerConfig struct {
@@ -61,7 +99,7 @@ func Load(path string) (*Config, error) {
 	defer f.Close()
 	dec := yaml.NewDecoder(f)
 	dec.KnownFields(true)
-	var c Config
+	c := Defaults()
 	if err := dec.Decode(&c); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
@@ -101,6 +139,42 @@ func (c Config) Validate() error {
 		return errors.New("logging.format must be json or text")
 	}
 	t := c.Transport
+	r, b, l := c.Routing, c.CircuitBreaker, c.Cache
+	if r.Strategy != "weighted_rr" && r.Strategy != "ewma" {
+		return errors.New("routing.strategy must be ewma or weighted_rr")
+	}
+	if !(r.EWMAAlpha > 0 && r.EWMAAlpha <= 1) {
+		return errors.New("routing.ewma_alpha must be in (0, 1]")
+	}
+	if !(r.EWMAFloorMS > 0) || math.IsInf(r.EWMAFloorMS, 0) {
+		return errors.New("routing.ewma_floor_ms must be positive and finite")
+	}
+	if !(b.FailureRateThreshold > 0 && b.FailureRateThreshold <= 1) {
+		return errors.New("circuit_breaker.failure_rate_threshold must be in (0, 1]")
+	}
+	if b.SlowCallThreshold < 0 {
+		return errors.New("circuit_breaker.slow_call_threshold must be non-negative")
+	}
+	for _, v := range []struct {
+		field string
+		n     int64
+	}{
+		{"routing.max_attempts", int64(r.MaxAttempts)},
+		{"circuit_breaker.buckets", int64(b.Buckets)},
+		{"circuit_breaker.min_requests", int64(b.MinRequests)},
+		{"circuit_breaker.consecutive_failures", int64(b.ConsecutiveFailures)},
+		{"circuit_breaker.half_open_max_probes", int64(b.HalfOpenMaxProbes)},
+		{"circuit_breaker.half_open_success_threshold", int64(b.HalfOpenSuccessThreshold)},
+		{"cache.max_entries", int64(l.MaxEntries)},
+		{"cache.max_bytes", l.MaxBytes},
+	} {
+		if v.n <= 0 {
+			return fmt.Errorf("%s must be positive", v.field)
+		}
+	}
+	if b.Window/time.Duration(b.Buckets) < 1 {
+		return errors.New("circuit_breaker.window must allow at least 1ns per bucket")
+	}
 	if t.MaxIdleConns <= 0 || t.MaxIdleConnsPerHost <= 0 {
 		return errors.New("transport.max_idle_conns and max_idle_conns_per_host must be positive")
 	}
@@ -114,6 +188,8 @@ func (c Config) Validate() error {
 		{"transport.idle_conn_timeout", t.IdleConnTimeout},
 		{"transport.response_header_timeout", t.ResponseHeaderTimeout},
 		{"transport.dial_timeout", t.DialTimeout},
+		{"circuit_breaker.open_timeout", b.OpenTimeout},
+		{"cache.default_ttl", l.DefaultTTL},
 	} {
 		if v.duration <= 0 {
 			return fmt.Errorf("%s must be positive", v.field)

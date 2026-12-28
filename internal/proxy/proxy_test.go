@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/mockllm"
 	"github.com/fluxgate/fluxgate/internal/observability"
@@ -33,6 +34,7 @@ func testConfig(t testing.TB) *config.Config {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Upstreams = cfg.Upstreams[:1] // M1 tests use one local server.
 	return cfg
 }
 
@@ -76,9 +78,11 @@ func TestRoutesAndDraining(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.routes["mock-gpt"].name != "other" {
+	lease, err := s.router.Select("mock-gpt", nil)
+	if err != nil || lease.Upstream.Config.Name != "other" {
 		t.Fatal("priority ignored")
 	}
+	lease.Finish(circuitbreaker.OutcomeIgnored, 0)
 	w := call(s, "GET", "/v1/models", "", nil)
 	if w.Code != 200 || !json.Valid(w.Body.Bytes()) || strings.Count(w.Body.String(), `"object":"model"`) != 2 || !strings.Contains(w.Body.String(), `"id":"alpha"`) {
 		t.Fatal(w.Body)

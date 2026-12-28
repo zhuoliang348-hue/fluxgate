@@ -7,27 +7,31 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
 	"github.com/fluxgate/fluxgate/internal/adapter/openai"
+	"github.com/fluxgate/fluxgate/internal/cache"
+	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/httpapi"
 	"github.com/fluxgate/fluxgate/internal/observability"
+	"github.com/fluxgate/fluxgate/internal/router"
 )
 
-type route struct {
-	name     string
-	priority int
-	provider adapter.Provider
+type Options struct {
+	Clock func() time.Time
+	Cache *cache.Cache
 }
 
 type Server struct {
 	http         *http.Server
 	drainTimeout time.Duration
-	routes       map[string]route
+	router       *router.Router
+	maxAttempts  int
+	cache        *cache.Cache
+	requireZero  bool
 	models       []string
 	clients      []*openai.Client
 
@@ -40,24 +44,28 @@ type Server struct {
 }
 
 func NewServer(c *config.Config, log *slog.Logger) (*Server, error) {
+	return NewServerWithOptions(c, log, Options{})
+}
+
+func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Server, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	s := &Server{routes: make(map[string]route), drained: make(chan struct{}), drainTimeout: c.Server.ShutdownDrainTimeout}
-	for _, u := range c.Upstreams {
-		client := openai.New(u, c.Transport)
-		s.clients = append(s.clients, client)
-		for _, model := range u.Models {
-			existing, ok := s.routes[model]
-			if !ok {
-				s.models = append(s.models, model)
-			}
-			if !ok || u.Priority < existing.priority {
-				s.routes[model] = route{u.Name, u.Priority, client}
-			}
+	s := &Server{maxAttempts: c.Routing.MaxAttempts, requireZero: c.Cache.RequireZeroTemp, drained: make(chan struct{}), drainTimeout: c.Server.ShutdownDrainTimeout}
+	if c.Cache.Enabled {
+		s.cache = opts.Cache
+		if s.cache == nil {
+			s.cache = cache.New(cache.NewLRU(c.Cache.MaxEntries, c.Cache.MaxBytes, opts.Clock), c.Cache.DefaultTTL)
 		}
 	}
-	slices.Sort(s.models)
+	var upstreams []*router.Upstream
+	for _, u := range c.Upstreams {
+		client := openai.NewWithProxy(u, c.Transport, c.Proxy)
+		s.clients = append(s.clients, client)
+		upstreams = append(upstreams, &router.Upstream{Config: u, Provider: client, Breaker: circuitbreaker.New(c.CircuitBreaker, opts.Clock)})
+	}
+	s.router = router.New(c.Routing, upstreams)
+	s.models = s.router.Models()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {

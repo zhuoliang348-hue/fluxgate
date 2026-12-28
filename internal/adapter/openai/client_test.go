@@ -140,6 +140,28 @@ func TestStreamLongLineAndUsage(t *testing.T) {
 	}
 }
 
+func TestUsageOnlyAndInvalidChunk(t *testing.T) {
+	c := client(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Mock-Future") != "yes" {
+			t.Error("mock extension not forwarded")
+		}
+		_, _ = io.WriteString(w, "data: {\"usage\":{\"total_tokens\":9}}\n\ndata: {\"id\":\"bad\"}\n\n")
+	})
+	s, err := c.ChatCompletionStream(t.Context(), &adapter.ChatRequest{Headers: http.Header{"X-Mock-Future": {"yes"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	v, err := s.Recv(t.Context())
+	if err != nil || v.Choices != nil || v.Usage.TotalTokens != 9 {
+		t.Fatal(v, err)
+	}
+	_, err = s.Recv(t.Context())
+	if e := adapter.AsProviderError(err); e.StatusCode != 502 || e.Code != "invalid_chunk" {
+		t.Fatal(e)
+	}
+}
+
 func TestInvalidAndTruncated(t *testing.T) {
 	c := client(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, r.Header.Get("X-Request-ID"))

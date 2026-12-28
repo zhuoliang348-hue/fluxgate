@@ -55,6 +55,7 @@ func setup(t *testing.T, up http.Handler) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Upstreams = c.Upstreams[:1] // M1 fixtures isolate the single upstream under test.
 	c.Upstreams[0].BaseURL = mock.URL + "/v1"
 	server, err := proxy.NewServer(c, slog.New(slog.DiscardHandler))
 	if err != nil {

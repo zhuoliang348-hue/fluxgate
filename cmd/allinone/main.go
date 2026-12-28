@@ -1,13 +1,5 @@
 package main
 
-import (
-	"log"
+import "github.com/fluxgate/fluxgate/internal/app"
 
-	"github.com/fluxgate/fluxgate/internal/app"
-)
-
-func main() {
-	if err := app.Gateway(true); err != nil {
-		log.Fatal(err)
-	}
-}
+func main() { app.Main(app.AllInOne) }

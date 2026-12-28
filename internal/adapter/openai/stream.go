@@ -87,7 +87,7 @@ func (s *streamReader) Recv(ctx context.Context) (chunk *adapter.StreamChunk, er
 		if bytes.Equal(data, []byte("[DONE]")) {
 			return nil, io.EOF
 		}
-		if err := json.Unmarshal(data, &chunk); err != nil || chunk == nil || chunk.Choices == nil {
+		if err := json.Unmarshal(data, &chunk); err != nil || chunk == nil || (chunk.Choices == nil && chunk.Usage == nil) {
 			return nil, adapter.NewError(502, "server_error", "invalid_chunk", "Invalid upstream SSE chunk")
 		}
 		return chunk, nil

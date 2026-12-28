@@ -52,6 +52,8 @@ type Metrics struct {
 	start                  time.Time
 	Stream                 bool
 	Model, Upstream, Error string
+	Attempts               int
+	CacheStatus            string
 	TTFT                   time.Duration
 	Usage                  adapter.Usage
 }
@@ -99,6 +101,7 @@ func AccessLog(log *slog.Logger, next http.Handler) http.Handler {
 		log.InfoContext(r.Context(), "http_request",
 			"request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path,
 			"status", rec.status, "stream", m.Stream, "model", m.Model, "upstream", m.Upstream,
+			"attempts", m.Attempts, "cache_status", m.CacheStatus,
 			"ttft_ms", float64(m.TTFT)/float64(time.Millisecond), "total_ms", float64(time.Since(m.start))/float64(time.Millisecond),
 			"prompt_tokens", m.Usage.PromptTokens, "completion_tokens", m.Usage.CompletionTokens,
 			"total_tokens", m.Usage.TotalTokens, "error", m.Error)

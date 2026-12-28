@@ -23,11 +23,16 @@ type Client struct {
 	http             *http.Client
 	endpoint, apiKey string
 	timeout          time.Duration
+	allowMockHeaders bool
 }
 
 var _ adapter.Provider = (*Client)(nil)
 
 func New(u config.UpstreamConfig, t config.TransportConfig) *Client {
+	return NewWithProxy(u, t, config.ProxyConfig{})
+}
+
+func NewWithProxy(u config.UpstreamConfig, t config.TransportConfig, p config.ProxyConfig) *Client {
 	dialer := net.Dialer{Timeout: t.DialTimeout, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
 		Proxy: http.ProxyFromEnvironment, DialContext: dialer.DialContext,
@@ -36,8 +41,9 @@ func New(u config.UpstreamConfig, t config.TransportConfig) *Client {
 		TLSHandshakeTimeout: t.DialTimeout,
 	}
 	return &Client{
-		http:     &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		endpoint: strings.TrimRight(u.BaseURL, "/") + "/chat/completions", apiKey: u.APIKey, timeout: u.Timeout,
+		allowMockHeaders: p.AllowMockHeaders == nil || *p.AllowMockHeaders,
+		http:             &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		endpoint:         strings.TrimRight(u.BaseURL, "/") + "/chat/completions", apiKey: u.APIKey, timeout: u.Timeout,
 	}
 }
 
@@ -61,9 +67,16 @@ func (c *Client) send(ctx context.Context, req *adapter.ChatRequest, stream bool
 	if c.apiKey != "" {
 		r.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
-	for _, key := range []string{"X-Request-ID", "X-Mock-TTFT-Ms", "X-Mock-Chunk-Delay-Ms", "X-Mock-Chunk-Count", "X-Mock-Status", "X-Mock-Drop-After-Chunks"} {
-		if value := req.Headers.Get(key); value != "" {
-			r.Header.Set(key, value)
+	if id := req.Headers.Get("X-Request-ID"); id != "" {
+		r.Header.Set("X-Request-ID", id)
+	}
+	if c.allowMockHeaders {
+		for key, values := range req.Headers {
+			if strings.HasPrefix(strings.ToLower(key), "x-mock-") {
+				for _, v := range values {
+					r.Header.Add(key, v)
+				}
+			}
 		}
 	}
 	resp, err := c.http.Do(r)

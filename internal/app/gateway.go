@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -19,20 +20,46 @@ import (
 	"github.com/fluxgate/fluxgate/internal/proxy"
 )
 
-func Gateway(demo bool) error {
-	path := flag.String("config", "configs/gateway.example.yaml", "gateway YAML file")
+// Main owns process-level signal handling. Subcommands return after draining.
+func Main(run func(context.Context, []string) error) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+		if errors.Is(err, errUsage) {
+			os.Exit(2) // Match flag.ExitOnError. Parse already printed usage.
+		}
+		log.Fatal(err)
+	}
+}
+
+var errUsage = errors.New("invalid command flags")
+
+func ParseFlags(flags *flag.FlagSet, args []string) error {
+	err := flags.Parse(args)
+	if err != nil && !errors.Is(err, flag.ErrHelp) {
+		return errors.Join(errUsage, err)
+	}
+	return err
+}
+
+func Gateway(ctx context.Context, args []string) error  { return gateway(ctx, args, false) }
+func AllInOne(ctx context.Context, args []string) error { return gateway(ctx, args, true) }
+
+func gateway(ctx context.Context, args []string, demo bool) error {
+	flags := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+	path := flags.String("config", "configs/gateway.example.yaml", "gateway YAML file")
 	var mockAddr string
 	if demo {
-		flag.StringVar(&mockAddr, "mock-addr", "127.0.0.1:9090", "embedded mock listener")
+		flags.StringVar(&mockAddr, "mock-addr", "127.0.0.1:9090", "embedded mock listener")
 	}
-	flag.Parse()
+	if err := ParseFlags(flags, args); err != nil {
+		return err
+	}
 	cfg, err := config.Load(*path)
 	if err != nil {
 		return err
 	}
 	log := observability.NewLogger(os.Stdout, cfg.Logging)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	exited := make(chan error, 2)
 	if demo {
 		ln, err := net.Listen("tcp", mockAddr)

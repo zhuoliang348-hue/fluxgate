@@ -15,6 +15,34 @@ transport:
   response_header_timeout: 30s
   dial_timeout: 5s
 
+routing:
+  strategy: ewma # or weighted_rr
+  max_attempts: 2
+  ewma_alpha: 0.3
+  ewma_floor_ms: 1
+
+circuit_breaker:
+  enabled: true
+  window: 10s
+  buckets: 10
+  min_requests: 10
+  failure_rate_threshold: 0.5
+  consecutive_failures: 5
+  open_timeout: 15s
+  half_open_max_probes: 3
+  half_open_success_threshold: 2
+  slow_call_threshold: 0s
+
+cache:
+  enabled: true
+  max_entries: 1024
+  max_bytes: 33554432
+  default_ttl: 60s
+  require_zero_temp: true
+
+proxy:
+  allow_mock_headers: true # local demo only; disable in production
+
 upstreams:
   - name: local-mock
     provider_type: openai
@@ -23,4 +51,12 @@ upstreams:
     models: [mock-gpt]
     weight: 1
     priority: 0
+    timeout: 2m
+  - name: backup
+    provider_type: openai
+    base_url: http://127.0.0.1:9091/v1
+    api_key: ""
+    models: [mock-gpt]
+    weight: 1
+    priority: 1
     timeout: 2m

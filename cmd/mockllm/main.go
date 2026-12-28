@@ -5,35 +5,41 @@ import (
 	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
+	"github.com/fluxgate/fluxgate/internal/app"
 	"github.com/fluxgate/fluxgate/internal/mockllm"
 )
 
-func main() {
-	addr := flag.String("addr", "127.0.0.1:9090", "mock listener")
-	flag.Parse()
-	srv := &http.Server{Addr: *addr, Handler: mockllm.New(mockllm.DefaultConfig()), ReadHeaderTimeout: 5 * time.Second}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+func main() { app.Main(run) }
+
+func run(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+	addr := flags.String("addr", "127.0.0.1:9090", "mock listener")
+	if err := app.ParseFlags(flags, args); err != nil {
+		return err
+	}
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Handler: mockllm.New(mockllm.DefaultConfig()), ReadHeaderTimeout: 5 * time.Second}
+	defer srv.Close()
 	exited := make(chan error, 1)
-	go func() { exited <- srv.ListenAndServe() }()
-	log.Printf("mock listening on %s", *addr)
+	go func() { exited <- srv.Serve(ln) }()
+	log.Printf("mock listening on %s", ln.Addr())
 	select {
-	case err := <-exited:
-		if !errors.Is(err, http.ErrServerClosed) {
-			log.Fatal(err)
-		}
+	case err = <-exited:
 	case <-ctx.Done():
 		drain, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if err := srv.Shutdown(drain); err != nil {
-			log.Print(err)
-			_ = srv.Close()
-		}
+		err = srv.Shutdown(drain)
 	}
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }
