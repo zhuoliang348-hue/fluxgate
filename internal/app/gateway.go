@@ -14,11 +14,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/fluxgate/fluxgate/internal/batch"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/mockllm"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/proxy"
+	"github.com/fluxgate/fluxgate/migrations"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Main owns process-level signal handling. Subcommands return after draining.
@@ -49,6 +52,7 @@ func AllInOne(ctx context.Context, args []string) error { return gateway(ctx, ar
 func gateway(ctx context.Context, args []string, demo bool) error {
 	flags := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	path := flags.String("config", "configs/gateway.example.yaml", "gateway YAML file")
+	dsn := flags.String("pg-dsn", os.Getenv("FLUXGATE_PG_DSN"), "batch PostgreSQL DSN")
 	var mockAddr string
 	if demo {
 		flags.StringVar(&mockAddr, "mock-addr", "127.0.0.1:9090", "embedded mock listener")
@@ -79,6 +83,23 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 		log.Info("mock listening", "addr", ln.Addr().String())
 	}
 	var opts proxy.Options
+	if cfg.Batch.Enabled {
+		if *dsn == "" {
+			return errors.New("batch requires FLUXGATE_PG_DSN or -pg-dsn")
+		}
+		if demo && cfg.Auth.Enabled {
+			return errors.New("paid batches require a shared control service; run cmd/gateway")
+		}
+		db, err := pgxpool.New(ctx, *dsn)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		if err := migrations.Migrate(ctx, db); err != nil {
+			return err
+		}
+		opts.BatchStore = batch.NewPGStore(db)
+	}
 	if demo && cfg.Auth.Enabled {
 		store := ledger.NewMemStore()
 		if err := seedDemo(ctx, store); err != nil {

@@ -34,6 +34,33 @@ type Config struct {
 	RateLimit      RateLimitConfig      `yaml:"ratelimit"`
 	Pricing        ledger.Pricing       `yaml:"pricing"`
 	Ledger         ledger.FlushConfig   `yaml:"ledger"`
+	Batch          BatchConfig          `yaml:"batch"`
+	Worker         WorkerConfig         `yaml:"worker"`
+}
+
+type BatchConfig struct {
+	Enabled              bool `yaml:"enabled"`
+	MaxItems             int  `yaml:"max_items"`
+	DefaultMaxRetries    int  `yaml:"default_max_retries"`
+	AllowLoopbackWebhook bool `yaml:"allow_loopback_webhook"`
+}
+
+type WorkerConfig struct {
+	Concurrency     int           `yaml:"concurrency"`
+	LeaseTTL        time.Duration `yaml:"lease_ttl"`
+	PromoteInterval time.Duration `yaml:"promote_interval"`
+	ReclaimInterval time.Duration `yaml:"reclaim_interval"`
+	BackoffBase     time.Duration `yaml:"backoff_base"`
+	BackoffMax      time.Duration `yaml:"backoff_max"`
+	ShutdownTimeout time.Duration `yaml:"shutdown_timeout"`
+}
+
+func (w WorkerConfig) Validate() error {
+	if w.Concurrency < 1 || w.LeaseTTL < 3*time.Millisecond || w.PromoteInterval <= 0 || w.ReclaimInterval <= 0 ||
+		w.BackoffBase < time.Millisecond || w.BackoffMax < w.BackoffBase || w.ShutdownTimeout <= 0 {
+		return errors.New("invalid worker concurrency, lease, intervals, backoff or shutdown timeout")
+	}
+	return nil
 }
 
 type AuthConfig struct {
@@ -87,6 +114,9 @@ func Defaults() Config {
 		RateLimit:      RateLimitConfig{DegradeMode: ratelimit.LocalFallback},
 		Pricing:        ledger.Pricing{Default: ledger.Price{PromptMicrosPer1K: 1000, CompletionMicrosPer1K: 2000}, DefaultMaxTokens: 1024},
 		Ledger:         ledger.DefaultFlushConfig(),
+		Batch:          BatchConfig{MaxItems: 1000, DefaultMaxRetries: 3},
+		Worker: WorkerConfig{Concurrency: 4, LeaseTTL: 30 * time.Second, PromoteInterval: 200 * time.Millisecond,
+			ReclaimInterval: time.Second, BackoffBase: 500 * time.Millisecond, BackoffMax: 30 * time.Second, ShutdownTimeout: 30 * time.Second},
 	}
 }
 
@@ -169,6 +199,14 @@ func (c Config) Validate() error {
 		return errors.New("logging.format must be json or text")
 	}
 	t := c.Transport
+	if c.Batch.Enabled {
+		if c.Batch.MaxItems < 1 || c.Batch.DefaultMaxRetries < 1 || c.Batch.DefaultMaxRetries > math.MaxInt32 {
+			return errors.New("batch.max_items and batch.default_max_retries must be positive integers")
+		}
+		if err := c.Worker.Validate(); err != nil {
+			return err
+		}
+	}
 	if c.Auth.Enabled {
 		if c.Auth.CacheTTL <= 0 || c.Control.Addr == "" || c.Control.Timeout <= 0 {
 			return errors.New("auth requires a positive cache_ttl and control address and timeout")

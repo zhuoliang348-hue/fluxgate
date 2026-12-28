@@ -12,21 +12,27 @@ import (
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
 	"github.com/fluxgate/fluxgate/internal/adapter/openai"
+	"github.com/fluxgate/fluxgate/internal/batch"
 	"github.com/fluxgate/fluxgate/internal/cache"
-	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/observability"
+	"github.com/fluxgate/fluxgate/internal/queue"
 	"github.com/fluxgate/fluxgate/internal/router"
 )
 
 type Options struct {
-	Store ledger.Store
-	Clock func() time.Time
-	Cache *cache.Cache
+	BatchStore batch.Store
+	Queue      *queue.Queue
+	Store      ledger.Store
+	Clock      func() time.Time
+	Cache      *cache.Cache
 }
 
 type Server struct {
+	batches       batch.Store
+	queue         *queue.Queue
+	config        *config.Config
 	services      *services
 	closeServices func() error
 	http          *http.Server
@@ -68,15 +74,15 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 			s.cache = cache.New(store, c.Cache.DefaultTTL)
 		}
 	}
-	var upstreams []*router.Upstream
-	for _, u := range c.Upstreams {
-		client := openai.NewWithProxy(u, c.Transport, c.Proxy)
-		s.clients = append(s.clients, client)
-		upstreams = append(upstreams, &router.Upstream{Config: u, Provider: client, Breaker: circuitbreaker.New(c.CircuitBreaker, opts.Clock)})
-	}
-	s.router = router.New(c.Routing, upstreams)
+	s.router, s.clients = router.Configured(c, opts.Clock)
 	s.models = s.router.Models()
 	mux := http.NewServeMux()
+	if c.Batch.Enabled {
+		if err := s.registerBatches(mux, c, opts); err != nil {
+			_ = s.shutdownServices(context.Background())
+			return nil, err
+		}
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()

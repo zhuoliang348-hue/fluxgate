@@ -2,6 +2,8 @@
 
 FluxGate 是一个用 Go 编写的 OpenAI 兼容网关，支持 JSON、逐帧 SSE、多上游路由、熔断、首帧前故障转移和缓存。M3 增加多租户鉴权、Redis 双维限流、预扣与结算、gRPC 控制面、PostgreSQL 批量入账及跨实例缓存。默认仍可在本机直接运行 M1/M2 示例。
 
+M4 提供可选的 `/v1/batches` 和独立 `worker`。PostgreSQL 保存批次和结果，Redis 上的七个 Lua 脚本负责调度、租约、回收、重试和死信。见 [M4 验收记录](docs/M4-acceptance.md)。
+
 ## 本地启动
 
 使用 Go 1.27.5 或更高版本。示例只访问本机 Mock，无需模型账户或 API Key。在仓库根目录运行以下命令。
@@ -158,6 +160,44 @@ Mock 和网关都支持以下请求头，每次覆盖仅对当前请求生效。
 $chat | curl.exe -sS -N http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' -H 'X-Mock-Drop-After-Chunks: 2' --data-binary '@-'
 ```
 
+## 启用 M4 批处理
+
+沿用上面的 M3 独立控制面和 Mock。Gateway 与 Worker 使用同一份 `configs/gateway.yaml`，设置 `batch.enabled: true`、`redis.addr: "127.0.0.1:16379"`。需要计费时设置 `auth.enabled: true` 并启动共享 Control。保持各进程的计价配置一致。每个进程都要能访问同一个 PostgreSQL 数据库，首次启动会自动执行迁移。
+
+在 Gateway 和 Worker 各自的 PowerShell 窗口设置连接字符串，再分别运行对应命令。
+
+```powershell
+$env:FLUXGATE_PG_DSN = 'postgres://fluxgate:fluxgate@127.0.0.1:15432/fluxgate?sslmode=disable'
+# 窗口一
+go run ./cmd/gateway -config configs/gateway.yaml
+# 窗口二
+make worker
+.\bin\worker.exe -config configs/gateway.yaml -worker-id worker-1 -concurrency 4
+```
+
+多副本使用不同的 `-worker-id`，省略时自动生成。`-pg-dsn` 可覆盖环境变量，`-redis-addr` 和 `-control-addr` 可覆盖 YAML。显式指定 `-control-addr` 会启用 Control 客户端。`-lease-ttl`、`-promote-interval`、`-reclaim-interval`、`-backoff-base`、`-backoff-max` 和 `-shutdown-timeout` 接受 Go 时长。停机时先停止领取新任务，默认给在途任务 30 秒，超时未确认的任务等待租约回收。
+
+在 M3 的请求终端执行以下示例。未启用鉴权时删去 Authorization 字段。
+
+```powershell
+$url = 'http://127.0.0.1:8080/v1/batches'
+$headers = @{ Authorization = "Bearer $key"; 'Idempotency-Key' = [guid]::NewGuid().ToString('N') }
+$item = @{ model = 'mock-gpt'; messages = @(@{ role = 'user'; content = 'hello' }); max_tokens = 8 }
+$body = @{ priority = 'default'; items = @($item, $item) } | ConvertTo-Json -Depth 8
+$b = Invoke-RestMethod $url -Method Post -Headers $headers -ContentType application/json -Body $body
+$id = $b.batch_id
+Invoke-RestMethod "$url/$id" -Headers $headers
+(Invoke-RestMethod "$url/$id/results" -Headers $headers).items
+# 可选，取消尚未终结的子项
+Invoke-RestMethod "$url/$id/cancel" -Method Post -Headers $headers
+```
+
+- 提交返回 HTTP 202。`items` 默认允许 1 至 1000 条非流式聊天请求，单条最多 2 MiB，整批最多 32 MiB。按 `high`、`default`、`low` 严格优先，同级先进先出。持续高优先级流量可能让低优先级等待。`max_retries` 默认 3，包含首次领取。
+- 同一租户重复提交同一个非空 `Idempotency-Key` 会返回原批次。提交中途 Redis 不可用时可能收到 503，此时应沿用原键重试，Worker 也会补齐已落库的缺失任务。其他租户读取、查结果或取消均返回 404。
+- 结果按 `item_index` 排列。批次有成功项时终态为 `completed`，需同时核对 `failed_items`。全部失败为 `failed`，存在取消项时为 `canceled`。普通重试共用固定的 `batch:<batch_id>:item:<index>` 账务 ID。上游请求可能重发，结算和用量事件按该 ID 幂等处理。
+- 可在提交体中指定 `webhook_url`。仅首次推进至终态的提交方投递 POST，包含 `X-FluxGate-Batch-ID`。网络错误、429 和 5xx 最多尝试三次，接收端应按批次 ID 去重。默认禁止本地和私网地址、重定向与环境代理。本机调试需同时在 Gateway 和 Worker 设置 `batch.allow_loopback_webhook: true`。
+- 运维代码可使用 [queue.Queue](internal/queue/queue.go) 的 `Stats`、`InspectTask`、`DLQList` 和 `ReplayDLQ`。先确认原子项为 `failed`，再重放。重放沿用 Redis 任务 ID，重置领取次数，创建新批次 `<原批次ID>_r<子项索引>_<重放代数>`，保留历史失败结果和退款记录。可按新批次 ID 查询结果。
+
 ## 测试和性能基线
 
 竞态检测需要与 Go 兼容的 C 编译器。Windows 可使用 MinGW-w64 GCC。PowerShell 5.1 下要给 `-bench=.` 加引号，以免参数被拆分。
@@ -173,7 +213,7 @@ go test -race -count=1 -v ./tests/integration/...
 go test '-bench=.' -benchmem -benchtime=1s ./internal/circuitbreaker/... ./internal/router/... ./internal/cache/... ./internal/proxy/...
 ```
 
-使用 GNU Make 也可执行 `make build`、`make test`、`make race`、`make cover`、`make bench` 和 `make lint`。`make build` 向 `bin/` 输出四个命令，`make lint` 另需 golangci-lint v2。修改 [控制协议](api/proto/control/v1/control.proto) 后运行 `make proto`，需安装 protoc、protoc-gen-go 和 protoc-gen-go-grpc。
+使用 GNU Make 也可执行 `make build`、`make worker`、`make test`、`make race`、`make cover`、`make bench` 和 `make lint`。`make build` 向 `bin/` 输出五个命令，`make lint` 另需 golangci-lint v2。修改 [控制协议](api/proto/control/v1/control.proto) 后运行 `make proto`，需安装 protoc、protoc-gen-go 和 protoc-gen-go-grpc。
 
 M3 的内存集成测试会启动回环 gRPC 和 miniredis。真实联调默认跳过，在专用测试库和 Redis 上按下面的命令执行。详细输出见 [M3 验收报告](docs/M3-acceptance.md)。
 
@@ -183,6 +223,8 @@ try {
     $env:FLUXGATE_TEST_REDIS_ADDR = '127.0.0.1:16379'
     $env:FLUXGATE_TEST_PG_DSN = 'postgres://fluxgate:fluxgate@127.0.0.1:15432/fluxgate?sslmode=disable'
     go test -race -v -count=1 -run '^TestM3Docker' ./tests/integration
+    go test -race -v -count=1 -run '^TestPGContract$' ./internal/batch
+    go test -race -v -count=1 -run '^TestM4DockerChaos$' ./tests/integration
 } finally {
     docker compose -f deploy/docker-compose.yml down -v
     Remove-Item Env:FLUXGATE_TEST_REDIS_ADDR, Env:FLUXGATE_TEST_PG_DSN
