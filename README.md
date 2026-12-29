@@ -66,7 +66,7 @@ flowchart LR
 | [M3 · 多租户账本](docs/M3-acceptance.md) | gRPC、Redis Lua、PostgreSQL、SendBatch | 双网关 200 条事件，结算 992 微美元，差额为 0 |
 | [M4 · 批处理](docs/M4-acceptance.md) | 七个 Lua 原语、双层 Fencing、修复扫描 | 在途 Worker 被强杀后接管成功，悬挂预扣为 0 |
 | [M5 · 观测与交付](docs/M5-acceptance.md) | Prometheus、Grafana、OpenTelemetry、pprof、Compose、CI | 两轮全量竞态回归通过，观测包覆盖率均为 97.1% |
-| [M6 · 生产加固](docs/M6-acceptance.md) | 预扣过期回收、批次准入、TLS 和上游适配 | 可复核账务回收、限流及流式结算 |
+| [M6 · 生产加固](docs/M6-acceptance.md) | 预扣过期回收、批次无损限流、TLS/HMAC 和双厂商适配 | DeepSeek + 通义千问实测及真实跨厂商 Failover（686.7 ms）0 差额对账，PG16/Redis7 CI 全绿 |
 | [M7 · 动态控制面](docs/M7-acceptance.md) | Go 内嵌控制台、原子路由快照、版本同步 | 本机密钥吊销即时生效，同一充值编号并发提交 20 次只入账一次 |
 
 ## 性能摘要

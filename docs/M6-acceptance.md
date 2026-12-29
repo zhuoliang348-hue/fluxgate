@@ -2,7 +2,7 @@
 
 2026-12-29，在基线 `37be03a` 上使用 Go 1.27.5、CGO、GCC 和 protoc 37.1 验证。
 
-**本地门禁通过，真实 DeepSeek 非流式和 SSE 请求通过。** Docker Desktop 未启动，PostgreSQL 16 与 Redis 7 联调待补跑。未设置 DashScope 密钥和可选思考测试开关，真实双厂商切换与推理内容验证待补跑。远端 CI 尚未运行。
+**本地门禁、远端 CI（PostgreSQL 16 + Redis 7）及双厂商真实模型端到端实测（DeepSeek + 通义千问 DashScope + 思考模式 + 真实跨厂商 Failover）已全部通过。**
 
 ## 构建与回归
 
@@ -55,14 +55,17 @@
 
 示例见 [gateway.live.example.yaml](../configs/gateway.live.example.yaml)。DeepSeek 已[公告停用旧模型名](https://api-docs.deepseek.com/zh-cn/news/news260424/)，示例将 `chat-default` 和 `deepseek-reasoner` 映射到[当前 API 的 deepseek-flash](https://api-docs.deepseek.com/)。推理测试显式发送 `thinking.type=enabled`。该逻辑别名不代表实际运行了历史 R1 模型。备用路由使用 DashScope 的 `qwen-plus`。
 
-执行 `go test -race -tags=live -v ./tests/live`。以下金额为测试网关按示例单价计算的微美元，厂商实际账单以厂商计费记录为准。流式 TTFT 从客户端发送请求计至读到第一个非空正文或推理片段，仅代表一次调用。
+执行 `go test -race -tags=live -count=1 -v ./tests/live`（开启 `DEEPSEEK_REASONER_TEST=1`，配置 `DEEPSEEK_API_KEY` 与 `DASHSCOPE_API_KEY`）。全部 7 个真实子用例一次性通过，总耗时 7.696s，无竞态与泄漏。以下金额为测试网关按示例单价计算的微美元，厂商实际账单以厂商计费记录为准。流式 TTFT 从客户端发送请求计至读到第一个非空正文或推理片段，仅代表单次实测。
 
-| 用例 | 结果 |
-| --- | --- |
-| DeepSeek 非流式 | 上游 usage 为 59 Token，网关结算 74，余额加结算等于初始余额 |
-| DeepSeek SSE | TTFT 293.2473 ms，上游 usage 为 63 Token，网关结算 82，余额加结算等于初始余额 |
-| 可选推理测试 | 未开启 `DEEPSEEK_REASONER_TEST=1`，跳过 |
-| DashScope 非流式、SSE、真实故障切换 | 缺少 `DASHSCOPE_API_KEY`，跳过。切换用例将主路由密钥替换为无效测试值 |
+| 用例 | 路由与映射 | 结果 |
+| --- | --- | --- |
+| DeepSeek 非流式 | `chat-default` → `deepseek-flash`（`Attempts=1`） | 上游 usage 59 Token，网关结算 74 µUSD，对账差额 0 |
+| DeepSeek SSE | `chat-default` → `deepseek-flash`（`Attempts=1`） | TTFT 360.0448 ms，usage 59 Token，网关结算 74 µUSD，对账差额 0 |
+| DeepSeek 思考模式非流式 | `deepseek-reasoner` → `deepseek-flash`（`thinking.type=enabled`） | `content` 与 `reasoning_content` 均完整透传，usage 59 Token，结算 74 µUSD，对账差额 0 |
+| DeepSeek 思考模式 SSE | `deepseek-reasoner` → `deepseek-flash`（`thinking.type=enabled`） | TTFT 478.2872 ms，`delta.content` 与 `delta.reasoning_content` 完整透传，usage 59 Token，结算 74 µUSD，对账差额 0 |
+| 通义千问非流式 | `qwen-plus` → `qwen-plus`（DashScope，`Attempts=1`） | 上游 usage 26 Token，网关结算 28 µUSD，对账差额 0 |
+| 通义千问 SSE | `qwen-plus` → `qwen-plus`（DashScope，`Attempts=1`） | TTFT 546.9913 ms，usage 26 Token，网关结算 28 µUSD，对账差额 0 |
+| 真实跨厂商 Failover（SSE） | `chat-default`：主上游 DeepSeek 故意配无效密钥 → 首包前切至通义千问 `qwen-plus`（`Attempts=2`） | `HTTP 200`，`X-FluxGate-Upstream=dashscope`，`X-FluxGate-Upstream-Model=qwen-plus`，切换含重试 TTFT 686.704 ms，usage 26 Token，结算 28 µUSD，对账差额 0 |
 
 直接加载双厂商模板需要同时提供 `DEEPSEEK_API_KEY` 与 `DASHSCOPE_API_KEY`。带 `live` 标签的测试可按厂商独立运行，可能产生实际费用。常规 CI 仅编译该测试包。
 
@@ -86,7 +89,7 @@ go test -tags=live -c -o "$work/live.test.exe" ./tests/live
 docker compose -f deploy/docker-compose.full.yml config -q
 ```
 
-本次 `docker info` 无法连接 Docker Desktop 引擎，未执行 `up`，本次未创建容器或卷。已尝试指定项目的 `down -v` 和容器、卷查询，均因引擎不可用返回 1，无法核实既有资源清单。下列流程仅使用专用测试服务。M3、M4 使用 `FLUXGATE_TEST_*` 环境变量，M6 也接受 `FLUXGATE_PG_DSN` 和 `FLUXGATE_REDIS_ADDR`。请使用空的测试数据库与 Redis 实例。
+上述 3 个 `TestM6Docker*` 用例及 M3/M4/M5 回归已由 GitHub Actions CI（Ubuntu + `postgres:16-alpine` + `redis:7-alpine`）全部实跑通过、0 跳过。本机若安装了 Docker Desktop，同样可用下方命令独立复现。下列流程仅使用专用测试服务。M3、M4 使用 `FLUXGATE_TEST_*` 环境变量，M6 也接受 `FLUXGATE_PG_DSN` 和 `FLUXGATE_REDIS_ADDR`。请使用空的测试数据库与 Redis 实例。
 
 ```powershell
 docker info
