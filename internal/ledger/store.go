@@ -130,6 +130,7 @@ func (r *reservation) finish(b *Balance, state string, actual, prompt, completio
 }
 
 type MemStore struct {
+	adminState
 	now     func() time.Time
 	mu      sync.Mutex
 	tenants map[string]*Balance
@@ -144,7 +145,7 @@ func NewMemStore() *MemStore {
 }
 
 func NewMemStoreWithClock(now func() time.Time) *MemStore {
-	return &MemStore{now: now, tenants: make(map[string]*Balance), keys: make(map[string]Key), ids: make(map[string]string), records: make(map[string]*reservation), events: make(map[string]*UsageEvent)}
+	return &MemStore{adminState: newAdminState(), now: now, tenants: make(map[string]*Balance), keys: make(map[string]Key), ids: make(map[string]string), records: make(map[string]*reservation), events: make(map[string]*UsageEvent)}
 }
 
 func (s *MemStore) SeedKey(ctx context.Context, hash string, k Key) error {
@@ -164,6 +165,9 @@ func (s *MemStore) SeedKey(ctx context.Context, hash string, k Key) error {
 	}
 	if s.tenants[k.TenantID] == nil {
 		s.tenants[k.TenantID] = &Balance{BalanceMicros: k.BalanceMicros}
+	}
+	if _, ok := s.ids[k.KeyID]; !ok {
+		s.metadata[k.KeyID] = keyMetadata{created: s.now().UnixMilli()}
 	}
 	k.AllowedModels = slices.Clone(k.AllowedModels)
 	s.keys[hash], s.ids[k.KeyID] = k, hash
@@ -311,4 +315,18 @@ func (s *MemStore) IngestUsageBatch(ctx context.Context, events []*UsageEvent) (
 		}
 	}
 	return n, nil
+}
+
+// SeedTenant initializes an account for a local demo without creating a
+// second bootstrap credential or resetting an existing tenant.
+func (s *MemStore) SeedTenant(id string, balance int64) error {
+	if !validID(id) || balance < 0 {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tenants[id] == nil {
+		s.tenants[id] = &Balance{BalanceMicros: balance}
+	}
+	return nil
 }

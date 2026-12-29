@@ -56,11 +56,12 @@ type entry struct {
 }
 
 type Authenticator struct {
-	validator Validator
-	ttl       time.Duration
-	now       func() time.Time
-	mu        sync.Mutex
-	cache     map[string]entry
+	validator  Validator
+	ttl        time.Duration
+	now        func() time.Time
+	mu         sync.Mutex
+	cache      map[string]entry
+	generation uint64
 }
 
 func New(v Validator, ttl time.Duration, now func() time.Time) *Authenticator {
@@ -84,6 +85,7 @@ func (a *Authenticator) Authenticate(r *http.Request) (Principal, error) {
 	}
 	hash := HashKey(raw)
 	a.mu.Lock()
+	generation := a.generation
 	e, ok := a.cache[hash]
 	a.mu.Unlock()
 	now := a.now()
@@ -108,8 +110,29 @@ func (a *Authenticator) Authenticate(r *http.Request) (Principal, error) {
 	if len(a.cache) >= 4096 {
 		clear(a.cache)
 	}
-	a.cache[hash] = entry{p, now.Add(a.ttl)}
+	if generation == a.generation {
+		a.cache[hash] = entry{p, now.Add(a.ttl)}
+	}
 	a.mu.Unlock()
 	p.AllowedModels = slices.Clone(p.AllowedModels)
 	return p, nil
+}
+
+// Increment the generation even on a miss, so an older in-flight validation
+// cannot repopulate the cache after a successful revocation.
+func (a *Authenticator) InvalidateKeyID(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.generation++
+	for hash, e := range a.cache {
+		if e.principal.KeyID == id {
+			delete(a.cache, hash)
+		}
+	}
+}
+func (a *Authenticator) InvalidateAll() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.generation++
+	clear(a.cache)
 }

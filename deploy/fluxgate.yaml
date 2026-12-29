@@ -24,3 +24,9 @@ upstreams:
     models: [mock-gpt]
     weight: 1
     timeout: 2m
+
+# Use a private listener behind TLS. Leave listen_addr empty to share the gateway.
+admin:
+  enabled: false
+  # token: "${FLUXGATE_ADMIN_TOKEN}"
+  # listen_addr: "127.0.0.1:8081"

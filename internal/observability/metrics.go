@@ -2,9 +2,11 @@ package observability
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
@@ -20,7 +22,8 @@ type Registry struct {
 	reg                                                           *prometheus.Registry
 	requests, tokens, rejections, cache, cost                     *prometheus.CounterVec
 	duration, ttft                                                *prometheus.HistogramVec
-	models                                                        map[string]bool
+	models                                                        atomic.Pointer[map[string]bool]
+	breakers                                                      breakerCollector
 }
 
 func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q *queue.Queue) *Registry {
@@ -35,7 +38,7 @@ func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q
 		reg.MustRegister(v)
 		return v
 	}
-	m := &Registry{reg: reg, models: make(map[string]bool),
+	m := &Registry{reg: reg,
 		ExpiredReservations:  counter("billing_expired_reservations_total", "Expired reservations refunded.").WithLabelValues(),
 		EstimatedSettlements: counter("billing_estimated_settlements_total", "Stream settlements using estimated usage.").WithLabelValues(),
 		RateLimitDeferrals:   counter("worker_ratelimit_deferrals_total", "Batch leases deferred by rate limits.").WithLabelValues(),
@@ -47,25 +50,14 @@ func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q
 		cache:                counter("cache_events_total", "Chat cache decisions.", "outcome"),
 		cost:                 counter("billing_cost_micros_total", "Confirmed charges in micros.", "model"),
 	}
-	for _, name := range models {
-		m.models[name] = true
-	}
+	m.breakers.desc = prometheus.NewDesc("fluxgate_circuit_breaker_state", "Closed 0, half-open 1, open 2.", []string{"upstream"}, nil)
+	m.UpdateTopology(models, breakers)
+	reg.MustRegister(&m.breakers)
 	for _, name := range []string{"hit", "miss", "bypass"} {
 		m.cache.WithLabelValues(name)
 	}
 	for _, name := range []string{"rpm", "tpm", "redis"} {
 		m.rejections.WithLabelValues(name)
-	}
-	for name, b := range breakers {
-		reg.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "fluxgate_circuit_breaker_state", Help: "Closed 0, half-open 1, open 2.", ConstLabels: prometheus.Labels{"upstream": name}}, func() float64 {
-			switch b.Snapshot().State {
-			case circuitbreaker.Open:
-				return 2
-			case circuitbreaker.HalfOpen:
-				return 1
-			}
-			return 0
-		}))
 	}
 	if q != nil {
 		reg.MustRegister(queueCollector{q,
@@ -80,7 +72,7 @@ func (m *Registry) Handler() http.Handler {
 }
 
 func (m *Registry) model(name string) string {
-	if name != "" && !m.models[name] {
+	if name != "" && !(*m.models.Load())[name] {
 		return "unknown"
 	}
 	return name
@@ -146,4 +138,32 @@ func (c queueCollector) Collect(ch chan<- prometheus.Metric) {
 	for name, n := range map[string]int64{"high": s.High, "default": s.Default, "low": s.Low, "delayed": s.Delayed, "inflight": s.Inflight, "dlq": s.DLQ} {
 		ch <- prometheus.MustNewConstMetric(c.depth, prometheus.GaugeValue, float64(n), name)
 	}
+}
+
+type breakerCollector struct {
+	desc *prometheus.Desc
+	live atomic.Pointer[map[string]*circuitbreaker.Breaker]
+}
+
+func (c *breakerCollector) Describe(ch chan<- *prometheus.Desc) { ch <- c.desc }
+func (c *breakerCollector) Collect(ch chan<- prometheus.Metric) {
+	for name, b := range *c.live.Load() {
+		var value float64
+		switch b.Snapshot().State {
+		case circuitbreaker.Open:
+			value = 2
+		case circuitbreaker.HalfOpen:
+			value = 1
+		}
+		ch <- prometheus.MustNewConstMetric(c.desc, prometheus.GaugeValue, value, name)
+	}
+}
+func (m *Registry) UpdateTopology(models []string, breakers map[string]*circuitbreaker.Breaker) {
+	allowed := make(map[string]bool, len(models))
+	for _, name := range models {
+		allowed[name] = true
+	}
+	live := maps.Clone(breakers)
+	m.models.Store(&allowed)
+	m.breakers.live.Store(&live)
 }

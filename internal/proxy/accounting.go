@@ -23,28 +23,23 @@ import (
 )
 
 type services struct {
-	reservationTTL time.Duration
-	redis          *redis.Client
-	store          ledger.Store
-	auth           *auth.Authenticator
-	limiter        *ratelimit.Limiter
-	pricing        ledger.Pricing
-	usage          *ledger.Flusher
-	log            *slog.Logger
+	redis   *redis.Client
+	store   ledger.Store
+	auth    *auth.Authenticator
+	limiter *ratelimit.Limiter
+	pricing ledger.Pricing
+	usage   *ledger.Flusher
+	log     *slog.Logger
 }
 
 func (s *Server) configure(c *config.Config, opts Options, log *slog.Logger) error {
-	if !c.Auth.Enabled && c.Redis.Addr == "" {
+	if !c.Auth.Enabled && !c.Admin.Enabled && opts.Store == nil && c.Redis.Addr == "" {
 		return nil
 	}
 	svc := &services{log: log, pricing: c.Pricing, store: opts.Store}
-	svc.reservationTTL = c.Ledger.ReservationTTL
-	for _, u := range c.Upstreams {
-		svc.reservationTTL = max(svc.reservationTTL, u.Timeout)
-	}
 	var client *control.Client
 	var err error
-	if c.Auth.Enabled && svc.store == nil {
+	if (c.Auth.Enabled || c.Admin.Enabled) && svc.store == nil {
 		client, err = control.NewClientWithOptions(c.Control.Addr, c.Control.Timeout, c.Control)
 		if err != nil {
 			return err
@@ -123,7 +118,7 @@ func unavailable() error {
 func (s *Server) listModels(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 	var models []string
-	for _, model := range s.models {
+	for _, model := range s.snapshot.Load().models {
 		if p.Allows(model) {
 			models = append(models, model)
 		}
@@ -134,6 +129,7 @@ func (s *Server) listModels(w http.ResponseWriter, r *http.Request) {
 // A charge belongs to one HTTP request. Only the shared loader's owner
 // reserves upstream funds. Every admitted caller emits its own usage event.
 type charge struct {
+	reservationTTL  time.Duration
 	promptTokensEst int64
 	metrics         *observability.Registry
 	svc             *services
@@ -185,7 +181,7 @@ func (c *charge) reserve(ctx context.Context) error {
 		return err
 	}
 	// Cancellation after a committed reserve must not strand the debit.
-	res, err := c.svc.store.ReserveWithTTL(context.WithoutCancel(ctx), c.id, c.principal.TenantID, c.principal.KeyID, c.model, c.estimate, c.svc.reservationTTL)
+	res, err := c.svc.store.ReserveWithTTL(context.WithoutCancel(ctx), c.id, c.principal.TenantID, c.principal.KeyID, c.model, c.estimate, c.reservationTTL)
 	if errors.Is(err, ledger.ErrInsufficientQuota) {
 		return adapter.NewError(402, "payment_required", "insufficient_quota", "Insufficient balance")
 	}

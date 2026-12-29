@@ -72,6 +72,7 @@ func (s *Server) submitBatch(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, adapter.NewError(413, "invalid_request_error", "request_too_large", "Batch exceeds 32 MiB"))
 		return
 	}
+	models := s.snapshot.Load().models
 	cfg := s.config.Batch
 	if err != nil || json.Unmarshal(data, &in) != nil || len(in.Items) == 0 || len(in.Items) > cfg.MaxItems {
 		invalid("invalid_items")
@@ -101,7 +102,7 @@ func (s *Server) submitBatch(w http.ResponseWriter, r *http.Request) {
 	items := make([]batch.Item, len(in.Items))
 	for n, raw := range in.Items {
 		var req adapter.ChatRequest
-		if len(raw) > maxBody || json.Unmarshal(raw, &req) != nil || req.Stream || len(req.Messages) == 0 || !slices.Contains(s.models, req.Model) {
+		if len(raw) > maxBody || json.Unmarshal(raw, &req) != nil || req.Stream || len(req.Messages) == 0 || !slices.Contains(models, req.Model) {
 			invalid("invalid_chat_request")
 			return
 		}

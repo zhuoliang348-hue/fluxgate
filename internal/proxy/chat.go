@@ -55,10 +55,14 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.Model, m.Stream = req.Model, req.Stream
+	snap := s.snapshot.Load()
 	bill, err := s.begin(w, r, &req)
 	if err != nil {
 		fail(w, r, err)
 		return
+	}
+	if bill != nil {
+		bill.reservationTTL = snap.reservationTTL
 	}
 	defer bill.finish(ctx, m)
 	req.Headers = r.Header.Clone()
@@ -86,7 +90,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, err)
 			return
 		}
-		result, err := s.attempts(ctx, &req, func(lease *router.Lease, meta cache.Result) error {
+		result, err := snap.attempts(ctx, &req, func(lease *router.Lease, meta cache.Result) error {
 			return s.forwardStream(w, r, lease, &req, meta)
 		})
 		if err != nil {
@@ -99,13 +103,16 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	var key string
 	if s.cache != nil && cache.Eligible(&req, s.requireZero) {
 		key = cache.KeyWithTenant(m.TenantID, &req)
+		if key != "" && snap.version > 0 {
+			key = strconv.FormatInt(snap.version, 10) + ":" + key
+		}
 	}
 	if key == "" {
 		if err := bill.reserve(ctx); err != nil {
 			fail(w, r, err)
 			return
 		}
-		meta, response, err := s.complete(ctx, &req)
+		meta, response, err := snap.complete(ctx, &req)
 		if bill != nil && response != nil && response.Usage != nil {
 			bill.usage = *response.Usage
 		}
@@ -131,7 +138,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		if err := bill.reserve(shared); err != nil {
 			return cache.Result{}, err
 		}
-		meta, response, err := s.complete(shared, &req)
+		meta, response, err := snap.complete(shared, &req)
 		if bill != nil && response != nil && response.Usage != nil {
 			bill.usage = *response.Usage
 		}
@@ -169,12 +176,12 @@ func publish(w http.ResponseWriter, m *observability.Metrics, result cache.Resul
 	}
 }
 
-func (s *Server) complete(ctx context.Context, req *adapter.ChatRequest) (cache.Result, *adapter.ChatResponse, error) {
+func (s *routerSnapshot) complete(ctx context.Context, req *adapter.ChatRequest) (cache.Result, *adapter.ChatResponse, error) {
 	meta, resp, err := s.router.Complete(ctx, req)
 	return cache.Result{Upstream: meta.Upstream, UpstreamModel: meta.UpstreamModel, Attempts: meta.Attempts}, resp, err
 }
 
-func (s *Server) attempts(ctx context.Context, req *adapter.ChatRequest, call func(*router.Lease, cache.Result) error) (cache.Result, error) {
+func (s *routerSnapshot) attempts(ctx context.Context, req *adapter.ChatRequest, call func(*router.Lease, cache.Result) error) (cache.Result, error) {
 	meta, err := s.router.Attempts(ctx, s.maxAttempts, req, func(l *router.Lease, info router.AttemptInfo) error {
 		return call(l, cache.Result{Upstream: info.Upstream, UpstreamModel: info.UpstreamModel, Attempts: info.Attempts})
 	})

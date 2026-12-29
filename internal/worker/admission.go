@@ -20,15 +20,17 @@ type policyEntry struct {
 }
 
 type policyCache struct {
-	mu        sync.Mutex
-	entries   map[string]policyEntry
-	nextSweep time.Time
+	mu         sync.Mutex
+	entries    map[string]policyEntry
+	generation uint64
+	nextSweep  time.Time
 }
 
 func (r *Runner) policy(ctx context.Context, id string) (ledger.Key, error) {
 	c := &r.policies
 	now := time.Now()
 	c.mu.Lock()
+	gen := c.generation
 	cached := c.entries[id]
 	c.mu.Unlock()
 	if now.Before(cached.until) {
@@ -40,6 +42,9 @@ func (r *Runner) policy(ctx context.Context, id string) (ledger.Key, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if gen != c.generation {
+		return k, nil
+	}
 	if c.entries == nil {
 		c.entries = make(map[string]policyEntry)
 	}

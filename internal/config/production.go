@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
+	"github.com/fluxgate/fluxgate/internal/upstream"
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/net/http/httpguts"
 )
@@ -60,6 +62,8 @@ func (c Config) Redacted() Config {
 			}
 		}
 	}
+	c.seedRefs = nil
+	c.Admin.Token = mask
 	c.Control.AuthToken, c.Redis.Password, c.Server.MetricsToken, c.Batch.WebhookSecret = mask, mask, mask, mask
 	return c
 }
@@ -94,6 +98,18 @@ func validToken(s string) bool {
 }
 
 func (c Config) validateProduction() error {
+	if c.Control.SyncInterval < 0 {
+		return errors.New("control.sync_interval cannot be negative")
+	}
+	if c.Admin.Enabled && (len(c.Admin.Token) < 16 || !validToken(c.Admin.Token)) {
+		return errors.New("admin.token requires at least 16 printable non-space ASCII characters")
+	}
+	if addr := c.Admin.ListenAddr; addr != "" {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil || !validPort(port) || strings.ContainsAny(host, " \t\r\n/") || conflicts(addr, c.Server.ListenAddr) || conflicts(addr, c.Server.MetricsListenAddr) {
+			return errors.New("invalid or conflicting admin.listen_addr")
+		}
+	}
 	if err := c.Control.ValidateSecurity(); err != nil {
 		return err
 	}
@@ -116,30 +132,81 @@ func (c Config) validateProduction() error {
 	return c.Worker.validateRatios()
 }
 
-func (u UpstreamConfig) validateOptions() error {
-	if u.RPMLimit < 0 || u.RPMLimit > 1e10 || u.TPMLimit < 0 || u.TPMLimit > 1e10 {
-		return errors.New("rpm_limit and tpm_limit must be in [0,1e10]")
-	}
-	for k, v := range u.ModelMap {
-		if strings.TrimSpace(k) == "" || strings.TrimSpace(v) == "" || !httpguts.ValidHeaderFieldValue(v) {
-			return errors.New("invalid model_map")
-		}
-	}
-	for k, v := range u.ExtraHeaders {
-		if !httpguts.ValidHeaderFieldName(k) || !httpguts.ValidHeaderFieldValue(v) || strings.TrimSpace(v) == "" {
-			return errors.New("invalid extra_headers")
-		}
-		switch strings.ToLower(k) {
-		case "host", "content-length", "transfer-encoding":
-			return errors.New("extra_headers cannot override HTTP framing")
-		}
-	}
-	return nil
+func conflicts(a, b string) bool {
+	ha, pa, _ := net.SplitHostPort(a)
+	hb, pb, _ := net.SplitHostPort(b)
+	wildcard := func(h string) bool { return h == "" || net.ParseIP(h).IsUnspecified() }
+	local := func(h string) bool { return strings.EqualFold(h, "localhost") || net.ParseIP(h).IsLoopback() }
+	return strings.TrimLeft(pa, "0") == strings.TrimLeft(pb, "0") && (strings.EqualFold(ha, hb) || wildcard(ha) || wildcard(hb) || local(ha) && local(hb))
 }
 
-func (u UpstreamConfig) UpstreamModel(logical string) string {
-	if name := u.ModelMap[logical]; name != "" {
-		return name
+// ResolveUpstreams clones every slice and map before publishing the snapshot.
+// Reuse the YAML scalar expander, including defaults and map keys.
+func ResolveUpstreams(in []UpstreamConfig) ([]UpstreamConfig, error) {
+	var root yaml.Node
+	if err := root.Encode(in); err != nil {
+		return nil, err
 	}
-	return logical
+	if err := expand(&root); err != nil {
+		return nil, err
+	}
+	var out []UpstreamConfig
+	if err := root.Decode(&out); err != nil {
+		return nil, errors.New("invalid upstream expansion")
+	}
+	for _, u := range out {
+		if !httpguts.ValidHeaderFieldValue(u.APIKey) {
+			return nil, errors.New("invalid upstream credential")
+		}
+	}
+	if err := upstream.Validate(out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+type secretRefs struct {
+	APIKey  string            `yaml:"api_key"`
+	Headers map[string]string `yaml:"extra_headers"`
+}
+
+func (c *Config) rememberRefs(source []secretRefs) {
+	c.seedRefs = make(map[string]secretRefs)
+	for i, u := range source {
+		if i >= len(c.Upstreams) {
+			break
+		}
+		if !envRef.MatchString(u.APIKey) {
+			u.APIKey = ""
+		}
+		for k, v := range u.Headers {
+			if !envRef.MatchString(v) {
+				delete(u.Headers, k)
+			}
+		}
+		if u.APIKey != "" || len(u.Headers) > 0 {
+			c.seedRefs[c.Upstreams[i].Name] = u
+		}
+	}
+}
+
+// UpstreamSeeds keeps references in the control store. Each replica resolves
+// them locally, including after a restart or a credential rotation.
+func (c Config) UpstreamSeeds() []*pb.UpstreamRecord {
+	records := make([]*pb.UpstreamRecord, 0, len(c.Upstreams))
+	for _, u := range c.Upstreams {
+		record := u.Record()
+		refs := c.seedRefs[u.Name]
+		if refs.APIKey != "" {
+			record.ApiKeyRef = refs.APIKey
+		}
+		record.ExtraHeaders = maps.Clone(u.ExtraHeaders)
+		for k, v := range refs.Headers {
+			if _, ok := record.ExtraHeaders[k]; ok {
+				record.ExtraHeaders[k] = v
+			}
+		}
+		records = append(records, record)
+	}
+	return records
 }

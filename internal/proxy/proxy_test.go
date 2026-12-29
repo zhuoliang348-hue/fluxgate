@@ -78,7 +78,7 @@ func TestRoutesAndDraining(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lease, err := s.router.Select("mock-gpt", nil)
+	lease, err := s.snapshot.Load().router.Select("mock-gpt", nil)
 	if err != nil || lease.Upstream.Config.Name != "other" {
 		t.Fatal("priority ignored")
 	}

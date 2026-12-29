@@ -19,7 +19,7 @@ type Admin struct {
 	err    error
 }
 
-func startAdmin(addr string, mux *http.ServeMux, maxHeaderBytes int) (*Admin, error) {
+func StartAdmin(addr string, mux http.Handler, maxHeaderBytes int) (*Admin, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func StartPprof(c config.PprofConfig) (*Admin, error) {
 	mux.HandleFunc("GET /debug/pprof/profile", pprof.Profile)
 	mux.HandleFunc("GET /debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("GET /debug/pprof/trace", pprof.Trace)
-	return startAdmin(net.JoinHostPort(host, port), mux, 65536)
+	return StartAdmin(net.JoinHostPort(host, port), mux, 65536)
 }
 
 func StartMetrics(addr string, m *Registry) (*Admin, error) {
@@ -82,7 +82,7 @@ func StartProtectedMetrics(addr string, m *Registry, token string, maxHeaderByte
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", m.MetricsHandler(token))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	return startAdmin(addr, mux, maxHeaderBytes)
+	return StartAdmin(addr, mux, maxHeaderBytes)
 }
 
 func (a *Admin) Shutdown(ctx context.Context) error {

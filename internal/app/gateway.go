@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
 	"github.com/fluxgate/fluxgate/internal/batch"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
@@ -53,8 +54,9 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 	flags := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	path := flags.String("config", "configs/gateway.example.yaml", "gateway YAML file")
 	dsn := flags.String("pg-dsn", os.Getenv("FLUXGATE_PG_DSN"), "batch PostgreSQL DSN")
-	var mockAddr string
+	var mockAddr, adminToken string
 	if demo {
+		flags.StringVar(&adminToken, "admin-token", "", "enable the local console and API key authentication")
 		flags.StringVar(&mockAddr, "mock-addr", "127.0.0.1:9090", "embedded mock listener")
 	}
 	if err := ParseFlags(flags, args); err != nil {
@@ -63,6 +65,12 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 	cfg, err := config.Load(*path)
 	if err != nil {
 		return err
+	}
+	if adminToken != "" {
+		cfg.Admin.Enabled, cfg.Admin.Token, cfg.Auth.Enabled = true, adminToken, true
+		if err := cfg.Validate(); err != nil {
+			return err
+		}
 	}
 	log := observability.NewLogger(os.Stdout, cfg.Logging)
 	exited := make(chan error, 2)
@@ -75,6 +83,7 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 		u := &cfg.Upstreams[0]
 		u.BaseURL = "http://" + ln.Addr().String() + "/v1"
 		u.APIKey = ""
+		u.Enabled = nil
 		u.Models = mock.Models
 		cfg.Upstreams = cfg.Upstreams[:1]
 		srv := &http.Server{Handler: mockllm.New(mock), ReadHeaderTimeout: 5 * time.Second}
@@ -100,10 +109,18 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 		}
 		opts.BatchStore = batch.NewPGStore(db)
 	}
-	if demo && cfg.Auth.Enabled {
+	if demo && (cfg.Auth.Enabled || cfg.Admin.Enabled) {
 		store := ledger.NewMemStore()
 		if err := seedDemo(ctx, store); err != nil {
 			return err
+		}
+		if cfg.Admin.Enabled {
+			if err := store.SeedTenant("demo", 10_000_000); err != nil {
+				return err
+			}
+			if _, err := store.UpsertUpstream(ctx, &pb.UpsertUpstreamRequest{Upstream: cfg.Upstreams[0].Record()}); err != nil {
+				return err
+			}
 		}
 		opts.Store = store
 	}

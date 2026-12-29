@@ -51,6 +51,7 @@ auth:
   enabled: false
   cache_ttl: 10s
 control:
+  sync_interval: 5s # set to 0s to disable background synchronization
   addr: "127.0.0.1:9092"
   auth_token: ""
   tls_enabled: false
@@ -123,3 +124,9 @@ tracing:
 pprof:
   enabled: false
   listen_addr: "127.0.0.1:6060"
+
+# Use a private listener behind TLS. Leave listen_addr empty to share the gateway.
+admin:
+  enabled: false
+  # token: "${FLUXGATE_ADMIN_TOKEN}"
+  # listen_addr: "127.0.0.1:8081"

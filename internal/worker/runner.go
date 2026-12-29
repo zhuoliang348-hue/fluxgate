@@ -9,16 +9,21 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
 	"github.com/fluxgate/fluxgate/internal/adapter"
+	"github.com/fluxgate/fluxgate/internal/adapter/openai"
 	"github.com/fluxgate/fluxgate/internal/batch"
 	"github.com/fluxgate/fluxgate/internal/config"
+	"github.com/fluxgate/fluxgate/internal/control"
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/queue"
 	"github.com/fluxgate/fluxgate/internal/ratelimit"
 	"github.com/fluxgate/fluxgate/internal/router"
+	"github.com/fluxgate/fluxgate/internal/upstream"
 	"github.com/fluxgate/fluxgate/internal/webhook"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -33,6 +38,7 @@ type Runner struct {
 	Queue    *queue.Queue
 	Store    batch.Store
 	Router   *router.Router
+	live     atomic.Pointer[router.Router]
 	Ledger   ledger.Store
 	Log      *slog.Logger
 }
@@ -59,6 +65,9 @@ func (r *Runner) Run(ctx context.Context) error {
 	active, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
 	var wg sync.WaitGroup
+	if store, ok := r.Ledger.(ledger.AdminStore); ok && r.Config.Control.SyncInterval > 0 {
+		wg.Go(func() { r.watch(ctx, store) })
+	}
 	for range cfg.Concurrency {
 		wg.Go(func() {
 			for ctx.Err() == nil {
@@ -251,7 +260,7 @@ func (r *Runner) call(ctx context.Context, b batch.Batch, i batch.Item, limits *
 	defer limits.finish(context.WithoutCancel(ctx), r)
 	req.Headers = make(http.Header)
 	req.Headers.Set("X-Request-ID", i.RequestID)
-	meta, resp, err := r.Router.CompleteWithAdmission(ctx, &req, func(up *router.Upstream) error {
+	meta, resp, err := r.routes().CompleteWithAdmission(ctx, &req, func(up *router.Upstream) error {
 		if err := limits.upstream(ctx, r, up.Config); err != nil {
 			return err
 		}
@@ -306,4 +315,47 @@ func (r *Runner) commit(ctx context.Context, j batch.Job, l queue.Lease, result 
 		_, err = r.Queue.Ack(ctx, l)
 	}
 	return err
+}
+
+func (r *Runner) routes() *router.Router {
+	if live := r.live.Load(); live != nil {
+		return live
+	}
+	return r.Router
+}
+
+func (r *Runner) watch(ctx context.Context, store ledger.AdminStore) {
+	var clients []*openai.Client
+	closeIdle := func() {
+		for _, c := range clients {
+			c.CloseIdleConnections()
+		}
+	}
+	defer closeIdle()
+	control.Watch(ctx, store, r.Config.Control.SyncInterval, func() {
+		p := &r.policies
+		p.mu.Lock()
+		p.generation++
+		clear(p.entries)
+		p.mu.Unlock()
+	}, func(list *pb.ListUpstreamsResponse) error {
+		cfg := *r.Config
+		var items []config.UpstreamConfig
+		for _, u := range list.Upstreams {
+			items = append(items, upstream.FromRecord(u))
+		}
+		resolved, err := config.ResolveUpstreams(items)
+		if err != nil {
+			return err
+		}
+		cfg.Upstreams = resolved
+		next, fresh := router.ConfiguredWithReuse(&cfg, nil, openai.Options{}, r.routes())
+		r.live.Store(next)
+		if r.Metrics != nil {
+			r.Metrics.UpdateTopology(next.Models(), next.Breakers())
+		}
+		closeIdle()
+		clients = fresh
+		return nil
+	}, r.report)
 }

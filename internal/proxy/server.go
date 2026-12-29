@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
@@ -18,7 +19,6 @@ import (
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/queue"
-	"github.com/fluxgate/fluxgate/internal/router"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
@@ -44,12 +44,15 @@ type Server struct {
 	closeServices           func() error
 	http                    *http.Server
 	drainTimeout            time.Duration
-	router                  *router.Router
-	maxAttempts             int
-	cache                   *cache.Cache
-	requireZero             bool
-	models                  []string
-	clients                 []*openai.Client
+	snapshot                atomic.Pointer[routerSnapshot]
+	reloadMu                sync.Mutex
+	upstreamOptions         openai.Options
+	clock                   func() time.Time
+	adminListener           *observability.Admin
+	stopWatch               func()
+
+	cache       *cache.Cache
+	requireZero bool
 
 	// Admission and the transition to draining must be atomic with respect to
 	// each other. The listener stays open for probes while existing chats finish.
@@ -67,7 +70,7 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	s := &Server{maxAttempts: c.Routing.MaxAttempts, requireZero: c.Cache.RequireZeroTemp, drained: make(chan struct{}), drainTimeout: c.Server.ShutdownDrainTimeout}
+	s := &Server{requireZero: c.Cache.RequireZeroTemp, drained: make(chan struct{}), drainTimeout: c.Server.ShutdownDrainTimeout}
 	if err := s.configure(c, opts, log); err != nil {
 		return nil, err
 	}
@@ -81,12 +84,14 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 			s.cache = cache.New(store, c.Cache.DefaultTTL)
 		}
 	}
-	s.router, s.clients = router.ConfiguredWithOptions(c, opts.Clock, opts.Upstream)
+	s.config, s.upstreamOptions, s.clock = c, opts.Upstream, opts.Clock
+	initial := s.buildSnapshot(c.Upstreams, 0, nil)
+	s.snapshot.Store(initial)
 	s.writeEvent = writeEvent
 	if opts.Upstream.DisableBufferReuse {
 		s.writeEvent = writeUnpooled
 	}
-	s.models = s.router.Models()
+
 	mux := http.NewServeMux()
 	if c.Batch.Enabled {
 		if err := s.registerBatches(mux, c, opts); err != nil {
@@ -106,7 +111,7 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 		_ = s.shutdownServices(context.Background())
 		return nil, err
 	}
-	s.metrics = observability.NewRegistry(s.models, s.router.Breakers(), s.queue)
+	s.metrics = observability.NewRegistry(initial.models, initial.router.Breakers(), s.queue)
 	if c.Server.MetricsListenAddr == "" {
 		mux.Handle("GET /metrics", s.metrics.MetricsHandler(c.Server.MetricsToken))
 	} else {
@@ -117,6 +122,13 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 			_ = s.shutdownServices(context.Background())
 			return nil, err
 		}
+	}
+	if err := s.startAdmin(mux, log); err != nil {
+		_ = s.metricsAdmin.Shutdown(context.Background())
+		_ = s.profiling.Shutdown(context.Background())
+		_ = s.tracing.Shutdown(context.Background())
+		_ = s.shutdownServices(context.Background())
+		return nil, err
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -200,9 +212,16 @@ func (s *Server) Shutdown(ctx context.Context) (err error) {
 	defer func() {
 		err = errors.Join(err, s.metricsAdmin.Shutdown(ctx), s.profiling.Shutdown(ctx), s.tracing.Shutdown(ctx))
 	}()
-	for _, client := range s.clients {
-		defer client.CloseIdleConnections()
+	if s.stopWatch != nil {
+		s.stopWatch()
 	}
+	adminErr := s.adminListener.Shutdown(ctx)
+	defer func() {
+		err = errors.Join(err, adminErr)
+		for _, client := range s.snapshot.Load().clients {
+			client.CloseIdleConnections()
+		}
+	}()
 	select {
 	case <-s.drained:
 		if err := s.http.Shutdown(ctx); err == nil {

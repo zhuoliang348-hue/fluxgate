@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FluxGate · 网关控制台</title>
+  <link rel="stylesheet" href="./app.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path fill="#58e0c0" d="M2 11 10 3h23l-8 8H2Zm0 11 8-8h16l-8 8H2Zm0 11 8-8h8l-8 8H2Z"/></svg>
+      FluxGate
+    </div>
+    <small class="caption">网关控制台</small>
+    <nav aria-label="管理页面">
+      <button data-page="upstreams"><svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v5M5 17v-4h14v4"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/></svg>模型与上游</button>
+      <button data-page="keys"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="6"/><path d="m12 11 9-9m-4 4 4 4M6 16l1 1"/></svg>密钥管理</button>
+      <button data-page="tenants"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="15" rx="3"/><path d="m3 7 14-5v4m5 5h-7v5h7"/></svg>租户与余额</button>
+      <button data-page="usage"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V9"/></svg>用量统计</button>
+    </nav>
+    <footer><span id="state">未登录</span><button id="logout">退出登录</button></footer>
+  </aside>
+  <main>
+    <header><h1>模型与上游</h1><div class="actions"><small id="updated"></small><button id="refresh">刷新</button></div></header>
+    <section id="view" aria-live="polite"></section>
+  </main>
+  <dialog id="login" aria-labelledby="login-title">
+    <form id="sign-in">
+      <small class="caption">FLUXGATE / ADMIN</small>
+      <h2 id="login-title">登录网关控制台</h2>
+      <label>Admin Token<input required type="password" name="token" autocomplete="off" placeholder="输入管理令牌"></label>
+      <p>令牌仅保存在当前标签页，退出登录后清除。</p>
+      <div role="alert"></div>
+      <button class="primary">登录</button>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

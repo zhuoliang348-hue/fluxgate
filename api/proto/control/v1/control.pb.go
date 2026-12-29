@@ -1169,6 +1169,1930 @@ func (x *GetTenantBalanceResponse) GetUsageEventCount() int64 {
 	return 0
 }
 
+type APIKeyInfo struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	KeyId           string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	KeyPrefix       string                 `protobuf:"bytes,2,opt,name=key_prefix,json=keyPrefix,proto3" json:"key_prefix,omitempty"`
+	Name            string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	TenantId        string                 `protobuf:"bytes,4,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Revoked         bool                   `protobuf:"varint,5,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	RpmLimit        int64                  `protobuf:"varint,6,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
+	TpmLimit        int64                  `protobuf:"varint,7,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
+	AllowedModels   []string               `protobuf:"bytes,8,rep,name=allowed_models,json=allowedModels,proto3" json:"allowed_models,omitempty"`
+	CreatedAtUnixMs int64                  `protobuf:"varint,9,opt,name=created_at_unix_ms,json=createdAtUnixMs,proto3" json:"created_at_unix_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *APIKeyInfo) Reset() {
+	*x = APIKeyInfo{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *APIKeyInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*APIKeyInfo) ProtoMessage() {}
+
+func (x *APIKeyInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use APIKeyInfo.ProtoReflect.Descriptor instead.
+func (*APIKeyInfo) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *APIKeyInfo) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
+	}
+	return ""
+}
+
+func (x *APIKeyInfo) GetKeyPrefix() string {
+	if x != nil {
+		return x.KeyPrefix
+	}
+	return ""
+}
+
+func (x *APIKeyInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *APIKeyInfo) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *APIKeyInfo) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
+func (x *APIKeyInfo) GetRpmLimit() int64 {
+	if x != nil {
+		return x.RpmLimit
+	}
+	return 0
+}
+
+func (x *APIKeyInfo) GetTpmLimit() int64 {
+	if x != nil {
+		return x.TpmLimit
+	}
+	return 0
+}
+
+func (x *APIKeyInfo) GetAllowedModels() []string {
+	if x != nil {
+		return x.AllowedModels
+	}
+	return nil
+}
+
+func (x *APIKeyInfo) GetCreatedAtUnixMs() int64 {
+	if x != nil {
+		return x.CreatedAtUnixMs
+	}
+	return 0
+}
+
+type CreateAPIKeyRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	TenantId             string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Name                 string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	RpmLimit             int64                  `protobuf:"varint,3,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
+	TpmLimit             int64                  `protobuf:"varint,4,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
+	InitialBalanceMicros int64                  `protobuf:"varint,5,opt,name=initial_balance_micros,json=initialBalanceMicros,proto3" json:"initial_balance_micros,omitempty"`
+	AllowedModels        []string               `protobuf:"bytes,6,rep,name=allowed_models,json=allowedModels,proto3" json:"allowed_models,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CreateAPIKeyRequest) Reset() {
+	*x = CreateAPIKeyRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateAPIKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateAPIKeyRequest) ProtoMessage() {}
+
+func (x *CreateAPIKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateAPIKeyRequest.ProtoReflect.Descriptor instead.
+func (*CreateAPIKeyRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CreateAPIKeyRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *CreateAPIKeyRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateAPIKeyRequest) GetRpmLimit() int64 {
+	if x != nil {
+		return x.RpmLimit
+	}
+	return 0
+}
+
+func (x *CreateAPIKeyRequest) GetTpmLimit() int64 {
+	if x != nil {
+		return x.TpmLimit
+	}
+	return 0
+}
+
+func (x *CreateAPIKeyRequest) GetInitialBalanceMicros() int64 {
+	if x != nil {
+		return x.InitialBalanceMicros
+	}
+	return 0
+}
+
+func (x *CreateAPIKeyRequest) GetAllowedModels() []string {
+	if x != nil {
+		return x.AllowedModels
+	}
+	return nil
+}
+
+type CreateAPIKeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	KeyInfo       *APIKeyInfo            `protobuf:"bytes,1,opt,name=key_info,json=keyInfo,proto3" json:"key_info,omitempty"`
+	PlaintextKey  string                 `protobuf:"bytes,2,opt,name=plaintext_key,json=plaintextKey,proto3" json:"plaintext_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateAPIKeyResponse) Reset() {
+	*x = CreateAPIKeyResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateAPIKeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateAPIKeyResponse) ProtoMessage() {}
+
+func (x *CreateAPIKeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateAPIKeyResponse.ProtoReflect.Descriptor instead.
+func (*CreateAPIKeyResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *CreateAPIKeyResponse) GetKeyInfo() *APIKeyInfo {
+	if x != nil {
+		return x.KeyInfo
+	}
+	return nil
+}
+
+func (x *CreateAPIKeyResponse) GetPlaintextKey() string {
+	if x != nil {
+		return x.PlaintextKey
+	}
+	return ""
+}
+
+type ListAPIKeysRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAPIKeysRequest) Reset() {
+	*x = ListAPIKeysRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAPIKeysRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAPIKeysRequest) ProtoMessage() {}
+
+func (x *ListAPIKeysRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAPIKeysRequest.ProtoReflect.Descriptor instead.
+func (*ListAPIKeysRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListAPIKeysRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+type ListAPIKeysResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          []*APIKeyInfo          `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAPIKeysResponse) Reset() {
+	*x = ListAPIKeysResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAPIKeysResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAPIKeysResponse) ProtoMessage() {}
+
+func (x *ListAPIKeysResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAPIKeysResponse.ProtoReflect.Descriptor instead.
+func (*ListAPIKeysResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListAPIKeysResponse) GetKeys() []*APIKeyInfo {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+type UpdateAPIKeyRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	KeyId            string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	HasRevoked       bool                   `protobuf:"varint,2,opt,name=has_revoked,json=hasRevoked,proto3" json:"has_revoked,omitempty"`
+	Revoked          bool                   `protobuf:"varint,3,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	HasRpmLimit      bool                   `protobuf:"varint,4,opt,name=has_rpm_limit,json=hasRpmLimit,proto3" json:"has_rpm_limit,omitempty"`
+	RpmLimit         int64                  `protobuf:"varint,5,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
+	HasTpmLimit      bool                   `protobuf:"varint,6,opt,name=has_tpm_limit,json=hasTpmLimit,proto3" json:"has_tpm_limit,omitempty"`
+	TpmLimit         int64                  `protobuf:"varint,7,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
+	HasAllowedModels bool                   `protobuf:"varint,8,opt,name=has_allowed_models,json=hasAllowedModels,proto3" json:"has_allowed_models,omitempty"`
+	AllowedModels    []string               `protobuf:"bytes,9,rep,name=allowed_models,json=allowedModels,proto3" json:"allowed_models,omitempty"`
+	HasName          bool                   `protobuf:"varint,10,opt,name=has_name,json=hasName,proto3" json:"has_name,omitempty"`
+	Name             string                 `protobuf:"bytes,11,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpdateAPIKeyRequest) Reset() {
+	*x = UpdateAPIKeyRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAPIKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAPIKeyRequest) ProtoMessage() {}
+
+func (x *UpdateAPIKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAPIKeyRequest.ProtoReflect.Descriptor instead.
+func (*UpdateAPIKeyRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UpdateAPIKeyRequest) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
+	}
+	return ""
+}
+
+func (x *UpdateAPIKeyRequest) GetHasRevoked() bool {
+	if x != nil {
+		return x.HasRevoked
+	}
+	return false
+}
+
+func (x *UpdateAPIKeyRequest) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
+func (x *UpdateAPIKeyRequest) GetHasRpmLimit() bool {
+	if x != nil {
+		return x.HasRpmLimit
+	}
+	return false
+}
+
+func (x *UpdateAPIKeyRequest) GetRpmLimit() int64 {
+	if x != nil {
+		return x.RpmLimit
+	}
+	return 0
+}
+
+func (x *UpdateAPIKeyRequest) GetHasTpmLimit() bool {
+	if x != nil {
+		return x.HasTpmLimit
+	}
+	return false
+}
+
+func (x *UpdateAPIKeyRequest) GetTpmLimit() int64 {
+	if x != nil {
+		return x.TpmLimit
+	}
+	return 0
+}
+
+func (x *UpdateAPIKeyRequest) GetHasAllowedModels() bool {
+	if x != nil {
+		return x.HasAllowedModels
+	}
+	return false
+}
+
+func (x *UpdateAPIKeyRequest) GetAllowedModels() []string {
+	if x != nil {
+		return x.AllowedModels
+	}
+	return nil
+}
+
+func (x *UpdateAPIKeyRequest) GetHasName() bool {
+	if x != nil {
+		return x.HasName
+	}
+	return false
+}
+
+func (x *UpdateAPIKeyRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type UpdateAPIKeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	KeyInfo       *APIKeyInfo            `protobuf:"bytes,1,opt,name=key_info,json=keyInfo,proto3" json:"key_info,omitempty"`
+	AuthVersion   int64                  `protobuf:"varint,2,opt,name=auth_version,json=authVersion,proto3" json:"auth_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateAPIKeyResponse) Reset() {
+	*x = UpdateAPIKeyResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAPIKeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAPIKeyResponse) ProtoMessage() {}
+
+func (x *UpdateAPIKeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAPIKeyResponse.ProtoReflect.Descriptor instead.
+func (*UpdateAPIKeyResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UpdateAPIKeyResponse) GetKeyInfo() *APIKeyInfo {
+	if x != nil {
+		return x.KeyInfo
+	}
+	return nil
+}
+
+func (x *UpdateAPIKeyResponse) GetAuthVersion() int64 {
+	if x != nil {
+		return x.AuthVersion
+	}
+	return 0
+}
+
+type TenantInfo struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	TenantId           string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	BalanceMicros      int64                  `protobuf:"varint,2,opt,name=balance_micros,json=balanceMicros,proto3" json:"balance_micros,omitempty"`
+	ReservedMicros     int64                  `protobuf:"varint,3,opt,name=reserved_micros,json=reservedMicros,proto3" json:"reserved_micros,omitempty"`
+	TotalSettledMicros int64                  `protobuf:"varint,4,opt,name=total_settled_micros,json=totalSettledMicros,proto3" json:"total_settled_micros,omitempty"`
+	UsageEventCount    int64                  `protobuf:"varint,5,opt,name=usage_event_count,json=usageEventCount,proto3" json:"usage_event_count,omitempty"`
+	ActiveKeyCount     int64                  `protobuf:"varint,6,opt,name=active_key_count,json=activeKeyCount,proto3" json:"active_key_count,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *TenantInfo) Reset() {
+	*x = TenantInfo{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantInfo) ProtoMessage() {}
+
+func (x *TenantInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TenantInfo.ProtoReflect.Descriptor instead.
+func (*TenantInfo) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *TenantInfo) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *TenantInfo) GetBalanceMicros() int64 {
+	if x != nil {
+		return x.BalanceMicros
+	}
+	return 0
+}
+
+func (x *TenantInfo) GetReservedMicros() int64 {
+	if x != nil {
+		return x.ReservedMicros
+	}
+	return 0
+}
+
+func (x *TenantInfo) GetTotalSettledMicros() int64 {
+	if x != nil {
+		return x.TotalSettledMicros
+	}
+	return 0
+}
+
+func (x *TenantInfo) GetUsageEventCount() int64 {
+	if x != nil {
+		return x.UsageEventCount
+	}
+	return 0
+}
+
+func (x *TenantInfo) GetActiveKeyCount() int64 {
+	if x != nil {
+		return x.ActiveKeyCount
+	}
+	return 0
+}
+
+type ListTenantsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTenantsRequest) Reset() {
+	*x = ListTenantsRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTenantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTenantsRequest) ProtoMessage() {}
+
+func (x *ListTenantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTenantsRequest.ProtoReflect.Descriptor instead.
+func (*ListTenantsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{25}
+}
+
+type ListTenantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tenants       []*TenantInfo          `protobuf:"bytes,1,rep,name=tenants,proto3" json:"tenants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTenantsResponse) Reset() {
+	*x = ListTenantsResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTenantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTenantsResponse) ProtoMessage() {}
+
+func (x *ListTenantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTenantsResponse.ProtoReflect.Descriptor instead.
+func (*ListTenantsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListTenantsResponse) GetTenants() []*TenantInfo {
+	if x != nil {
+		return x.Tenants
+	}
+	return nil
+}
+
+type TopUp struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	TopupId         string                 `protobuf:"bytes,1,opt,name=topup_id,json=topupId,proto3" json:"topup_id,omitempty"`
+	TenantId        string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	AmountMicros    int64                  `protobuf:"varint,3,opt,name=amount_micros,json=amountMicros,proto3" json:"amount_micros,omitempty"`
+	Note            string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	CreatedAtUnixMs int64                  `protobuf:"varint,5,opt,name=created_at_unix_ms,json=createdAtUnixMs,proto3" json:"created_at_unix_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *TopUp) Reset() {
+	*x = TopUp{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopUp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopUp) ProtoMessage() {}
+
+func (x *TopUp) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopUp.ProtoReflect.Descriptor instead.
+func (*TopUp) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TopUp) GetTopupId() string {
+	if x != nil {
+		return x.TopupId
+	}
+	return ""
+}
+
+func (x *TopUp) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *TopUp) GetAmountMicros() int64 {
+	if x != nil {
+		return x.AmountMicros
+	}
+	return 0
+}
+
+func (x *TopUp) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *TopUp) GetCreatedAtUnixMs() int64 {
+	if x != nil {
+		return x.CreatedAtUnixMs
+	}
+	return 0
+}
+
+type TopUpTenantRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TopupId       string                 `protobuf:"bytes,1,opt,name=topup_id,json=topupId,proto3" json:"topup_id,omitempty"`
+	TenantId      string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	AmountMicros  int64                  `protobuf:"varint,3,opt,name=amount_micros,json=amountMicros,proto3" json:"amount_micros,omitempty"`
+	Note          string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopUpTenantRequest) Reset() {
+	*x = TopUpTenantRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopUpTenantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopUpTenantRequest) ProtoMessage() {}
+
+func (x *TopUpTenantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopUpTenantRequest.ProtoReflect.Descriptor instead.
+func (*TopUpTenantRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *TopUpTenantRequest) GetTopupId() string {
+	if x != nil {
+		return x.TopupId
+	}
+	return ""
+}
+
+func (x *TopUpTenantRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *TopUpTenantRequest) GetAmountMicros() int64 {
+	if x != nil {
+		return x.AmountMicros
+	}
+	return 0
+}
+
+func (x *TopUpTenantRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type TopUpTenantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Applied       bool                   `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
+	AlreadyExists bool                   `protobuf:"varint,2,opt,name=already_exists,json=alreadyExists,proto3" json:"already_exists,omitempty"`
+	BalanceMicros int64                  `protobuf:"varint,3,opt,name=balance_micros,json=balanceMicros,proto3" json:"balance_micros,omitempty"`
+	Topup         *TopUp                 `protobuf:"bytes,4,opt,name=topup,proto3" json:"topup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopUpTenantResponse) Reset() {
+	*x = TopUpTenantResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopUpTenantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopUpTenantResponse) ProtoMessage() {}
+
+func (x *TopUpTenantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopUpTenantResponse.ProtoReflect.Descriptor instead.
+func (*TopUpTenantResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *TopUpTenantResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *TopUpTenantResponse) GetAlreadyExists() bool {
+	if x != nil {
+		return x.AlreadyExists
+	}
+	return false
+}
+
+func (x *TopUpTenantResponse) GetBalanceMicros() int64 {
+	if x != nil {
+		return x.BalanceMicros
+	}
+	return 0
+}
+
+func (x *TopUpTenantResponse) GetTopup() *TopUp {
+	if x != nil {
+		return x.Topup
+	}
+	return nil
+}
+
+type ListTopUpsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTopUpsRequest) Reset() {
+	*x = ListTopUpsRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTopUpsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTopUpsRequest) ProtoMessage() {}
+
+func (x *ListTopUpsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTopUpsRequest.ProtoReflect.Descriptor instead.
+func (*ListTopUpsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ListTopUpsRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *ListTopUpsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListTopUpsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topups        []*TopUp               `protobuf:"bytes,1,rep,name=topups,proto3" json:"topups,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTopUpsResponse) Reset() {
+	*x = ListTopUpsResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTopUpsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTopUpsResponse) ProtoMessage() {}
+
+func (x *ListTopUpsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTopUpsResponse.ProtoReflect.Descriptor instead.
+func (*ListTopUpsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListTopUpsResponse) GetTopups() []*TopUp {
+	if x != nil {
+		return x.Topups
+	}
+	return nil
+}
+
+type UsageSummary struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TotalRequests    int64                  `protobuf:"varint,1,opt,name=total_requests,json=totalRequests,proto3" json:"total_requests,omitempty"`
+	SuccessRequests  int64                  `protobuf:"varint,2,opt,name=success_requests,json=successRequests,proto3" json:"success_requests,omitempty"`
+	ErrorRequests    int64                  `protobuf:"varint,3,opt,name=error_requests,json=errorRequests,proto3" json:"error_requests,omitempty"`
+	CacheHits        int64                  `protobuf:"varint,4,opt,name=cache_hits,json=cacheHits,proto3" json:"cache_hits,omitempty"`
+	PromptTokens     int64                  `protobuf:"varint,5,opt,name=prompt_tokens,json=promptTokens,proto3" json:"prompt_tokens,omitempty"`
+	CompletionTokens int64                  `protobuf:"varint,6,opt,name=completion_tokens,json=completionTokens,proto3" json:"completion_tokens,omitempty"`
+	TotalTokens      int64                  `protobuf:"varint,7,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	TotalCostMicros  int64                  `protobuf:"varint,8,opt,name=total_cost_micros,json=totalCostMicros,proto3" json:"total_cost_micros,omitempty"`
+	AvgTtftMs        float64                `protobuf:"fixed64,9,opt,name=avg_ttft_ms,json=avgTtftMs,proto3" json:"avg_ttft_ms,omitempty"`
+	AvgTotalMs       float64                `protobuf:"fixed64,10,opt,name=avg_total_ms,json=avgTotalMs,proto3" json:"avg_total_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UsageSummary) Reset() {
+	*x = UsageSummary{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageSummary) ProtoMessage() {}
+
+func (x *UsageSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageSummary.ProtoReflect.Descriptor instead.
+func (*UsageSummary) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *UsageSummary) GetTotalRequests() int64 {
+	if x != nil {
+		return x.TotalRequests
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetSuccessRequests() int64 {
+	if x != nil {
+		return x.SuccessRequests
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetErrorRequests() int64 {
+	if x != nil {
+		return x.ErrorRequests
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetCacheHits() int64 {
+	if x != nil {
+		return x.CacheHits
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetPromptTokens() int64 {
+	if x != nil {
+		return x.PromptTokens
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetCompletionTokens() int64 {
+	if x != nil {
+		return x.CompletionTokens
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetTotalTokens() int64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetTotalCostMicros() int64 {
+	if x != nil {
+		return x.TotalCostMicros
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetAvgTtftMs() float64 {
+	if x != nil {
+		return x.AvgTtftMs
+	}
+	return 0
+}
+
+func (x *UsageSummary) GetAvgTotalMs() float64 {
+	if x != nil {
+		return x.AvgTotalMs
+	}
+	return 0
+}
+
+type ModelUsage struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Model            string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	Requests         int64                  `protobuf:"varint,2,opt,name=requests,proto3" json:"requests,omitempty"`
+	ErrorRequests    int64                  `protobuf:"varint,3,opt,name=error_requests,json=errorRequests,proto3" json:"error_requests,omitempty"`
+	PromptTokens     int64                  `protobuf:"varint,4,opt,name=prompt_tokens,json=promptTokens,proto3" json:"prompt_tokens,omitempty"`
+	CompletionTokens int64                  `protobuf:"varint,5,opt,name=completion_tokens,json=completionTokens,proto3" json:"completion_tokens,omitempty"`
+	TotalTokens      int64                  `protobuf:"varint,6,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	CostMicros       int64                  `protobuf:"varint,7,opt,name=cost_micros,json=costMicros,proto3" json:"cost_micros,omitempty"`
+	AvgTtftMs        float64                `protobuf:"fixed64,8,opt,name=avg_ttft_ms,json=avgTtftMs,proto3" json:"avg_ttft_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ModelUsage) Reset() {
+	*x = ModelUsage{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelUsage) ProtoMessage() {}
+
+func (x *ModelUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelUsage.ProtoReflect.Descriptor instead.
+func (*ModelUsage) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ModelUsage) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ModelUsage) GetRequests() int64 {
+	if x != nil {
+		return x.Requests
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetErrorRequests() int64 {
+	if x != nil {
+		return x.ErrorRequests
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetPromptTokens() int64 {
+	if x != nil {
+		return x.PromptTokens
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetCompletionTokens() int64 {
+	if x != nil {
+		return x.CompletionTokens
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetTotalTokens() int64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetCostMicros() int64 {
+	if x != nil {
+		return x.CostMicros
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetAvgTtftMs() float64 {
+	if x != nil {
+		return x.AvgTtftMs
+	}
+	return 0
+}
+
+type UsageBucket struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BucketUnixMs  int64                  `protobuf:"varint,1,opt,name=bucket_unix_ms,json=bucketUnixMs,proto3" json:"bucket_unix_ms,omitempty"`
+	Requests      int64                  `protobuf:"varint,2,opt,name=requests,proto3" json:"requests,omitempty"`
+	TotalTokens   int64                  `protobuf:"varint,3,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	CostMicros    int64                  `protobuf:"varint,4,opt,name=cost_micros,json=costMicros,proto3" json:"cost_micros,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageBucket) Reset() {
+	*x = UsageBucket{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageBucket) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageBucket) ProtoMessage() {}
+
+func (x *UsageBucket) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageBucket.ProtoReflect.Descriptor instead.
+func (*UsageBucket) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *UsageBucket) GetBucketUnixMs() int64 {
+	if x != nil {
+		return x.BucketUnixMs
+	}
+	return 0
+}
+
+func (x *UsageBucket) GetRequests() int64 {
+	if x != nil {
+		return x.Requests
+	}
+	return 0
+}
+
+func (x *UsageBucket) GetTotalTokens() int64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return 0
+}
+
+func (x *UsageBucket) GetCostMicros() int64 {
+	if x != nil {
+		return x.CostMicros
+	}
+	return 0
+}
+
+type GetUsageStatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Model         string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	FromUnixMs    int64                  `protobuf:"varint,3,opt,name=from_unix_ms,json=fromUnixMs,proto3" json:"from_unix_ms,omitempty"`
+	ToUnixMs      int64                  `protobuf:"varint,4,opt,name=to_unix_ms,json=toUnixMs,proto3" json:"to_unix_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUsageStatsRequest) Reset() {
+	*x = GetUsageStatsRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUsageStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUsageStatsRequest) ProtoMessage() {}
+
+func (x *GetUsageStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUsageStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetUsageStatsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetUsageStatsRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *GetUsageStatsRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *GetUsageStatsRequest) GetFromUnixMs() int64 {
+	if x != nil {
+		return x.FromUnixMs
+	}
+	return 0
+}
+
+func (x *GetUsageStatsRequest) GetToUnixMs() int64 {
+	if x != nil {
+		return x.ToUnixMs
+	}
+	return 0
+}
+
+type GetUsageStatsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summary       *UsageSummary          `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	ByModel       []*ModelUsage          `protobuf:"bytes,2,rep,name=by_model,json=byModel,proto3" json:"by_model,omitempty"`
+	ByBucket      []*UsageBucket         `protobuf:"bytes,3,rep,name=by_bucket,json=byBucket,proto3" json:"by_bucket,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUsageStatsResponse) Reset() {
+	*x = GetUsageStatsResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUsageStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUsageStatsResponse) ProtoMessage() {}
+
+func (x *GetUsageStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUsageStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetUsageStatsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetUsageStatsResponse) GetSummary() *UsageSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+func (x *GetUsageStatsResponse) GetByModel() []*ModelUsage {
+	if x != nil {
+		return x.ByModel
+	}
+	return nil
+}
+
+func (x *GetUsageStatsResponse) GetByBucket() []*UsageBucket {
+	if x != nil {
+		return x.ByBucket
+	}
+	return nil
+}
+
+type GetConfigVersionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConfigVersionsRequest) Reset() {
+	*x = GetConfigVersionsRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConfigVersionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConfigVersionsRequest) ProtoMessage() {}
+
+func (x *GetConfigVersionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConfigVersionsRequest.ProtoReflect.Descriptor instead.
+func (*GetConfigVersionsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{37}
+}
+
+type GetConfigVersionsResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	UpstreamsVersion int64                  `protobuf:"varint,1,opt,name=upstreams_version,json=upstreamsVersion,proto3" json:"upstreams_version,omitempty"`
+	AuthVersion      int64                  `protobuf:"varint,2,opt,name=auth_version,json=authVersion,proto3" json:"auth_version,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetConfigVersionsResponse) Reset() {
+	*x = GetConfigVersionsResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConfigVersionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConfigVersionsResponse) ProtoMessage() {}
+
+func (x *GetConfigVersionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConfigVersionsResponse.ProtoReflect.Descriptor instead.
+func (*GetConfigVersionsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetConfigVersionsResponse) GetUpstreamsVersion() int64 {
+	if x != nil {
+		return x.UpstreamsVersion
+	}
+	return 0
+}
+
+func (x *GetConfigVersionsResponse) GetAuthVersion() int64 {
+	if x != nil {
+		return x.AuthVersion
+	}
+	return 0
+}
+
+type UpstreamRecord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ProviderType  string                 `protobuf:"bytes,2,opt,name=provider_type,json=providerType,proto3" json:"provider_type,omitempty"`
+	BaseUrl       string                 `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	ApiKeyRef     string                 `protobuf:"bytes,4,opt,name=api_key_ref,json=apiKeyRef,proto3" json:"api_key_ref,omitempty"`
+	Models        []string               `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
+	ModelMap      map[string]string      `protobuf:"bytes,6,rep,name=model_map,json=modelMap,proto3" json:"model_map,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ExtraHeaders  map[string]string      `protobuf:"bytes,7,rep,name=extra_headers,json=extraHeaders,proto3" json:"extra_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Weight        int32                  `protobuf:"varint,8,opt,name=weight,proto3" json:"weight,omitempty"`
+	Priority      int32                  `protobuf:"varint,9,opt,name=priority,proto3" json:"priority,omitempty"`
+	TimeoutMs     int64                  `protobuf:"varint,10,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	RpmLimit      int64                  `protobuf:"varint,11,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
+	TpmLimit      int64                  `protobuf:"varint,12,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
+	Enabled       bool                   `protobuf:"varint,13,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpstreamRecord) Reset() {
+	*x = UpstreamRecord{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpstreamRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpstreamRecord) ProtoMessage() {}
+
+func (x *UpstreamRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpstreamRecord.ProtoReflect.Descriptor instead.
+func (*UpstreamRecord) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *UpstreamRecord) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetProviderType() string {
+	if x != nil {
+		return x.ProviderType
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetBaseUrl() string {
+	if x != nil {
+		return x.BaseUrl
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetApiKeyRef() string {
+	if x != nil {
+		return x.ApiKeyRef
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetModels() []string {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+func (x *UpstreamRecord) GetModelMap() map[string]string {
+	if x != nil {
+		return x.ModelMap
+	}
+	return nil
+}
+
+func (x *UpstreamRecord) GetExtraHeaders() map[string]string {
+	if x != nil {
+		return x.ExtraHeaders
+	}
+	return nil
+}
+
+func (x *UpstreamRecord) GetWeight() int32 {
+	if x != nil {
+		return x.Weight
+	}
+	return 0
+}
+
+func (x *UpstreamRecord) GetPriority() int32 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *UpstreamRecord) GetTimeoutMs() int64 {
+	if x != nil {
+		return x.TimeoutMs
+	}
+	return 0
+}
+
+func (x *UpstreamRecord) GetRpmLimit() int64 {
+	if x != nil {
+		return x.RpmLimit
+	}
+	return 0
+}
+
+func (x *UpstreamRecord) GetTpmLimit() int64 {
+	if x != nil {
+		return x.TpmLimit
+	}
+	return 0
+}
+
+func (x *UpstreamRecord) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type ListUpstreamsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUpstreamsRequest) Reset() {
+	*x = ListUpstreamsRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUpstreamsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUpstreamsRequest) ProtoMessage() {}
+
+func (x *ListUpstreamsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUpstreamsRequest.ProtoReflect.Descriptor instead.
+func (*ListUpstreamsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{40}
+}
+
+type ListUpstreamsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	Upstreams     []*UpstreamRecord      `protobuf:"bytes,2,rep,name=upstreams,proto3" json:"upstreams,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUpstreamsResponse) Reset() {
+	*x = ListUpstreamsResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUpstreamsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUpstreamsResponse) ProtoMessage() {}
+
+func (x *ListUpstreamsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUpstreamsResponse.ProtoReflect.Descriptor instead.
+func (*ListUpstreamsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ListUpstreamsResponse) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ListUpstreamsResponse) GetUpstreams() []*UpstreamRecord {
+	if x != nil {
+		return x.Upstreams
+	}
+	return nil
+}
+
+type UpsertUpstreamRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Upstream            *UpstreamRecord        `protobuf:"bytes,1,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	KeepExistingApiKey  bool                   `protobuf:"varint,2,opt,name=keep_existing_api_key,json=keepExistingApiKey,proto3" json:"keep_existing_api_key,omitempty"`
+	SeedIfEmpty         []*UpstreamRecord      `protobuf:"bytes,3,rep,name=seed_if_empty,json=seedIfEmpty,proto3" json:"seed_if_empty,omitempty"`
+	KeepExistingHeaders bool                   `protobuf:"varint,4,opt,name=keep_existing_headers,json=keepExistingHeaders,proto3" json:"keep_existing_headers,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *UpsertUpstreamRequest) Reset() {
+	*x = UpsertUpstreamRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertUpstreamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertUpstreamRequest) ProtoMessage() {}
+
+func (x *UpsertUpstreamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertUpstreamRequest.ProtoReflect.Descriptor instead.
+func (*UpsertUpstreamRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *UpsertUpstreamRequest) GetUpstream() *UpstreamRecord {
+	if x != nil {
+		return x.Upstream
+	}
+	return nil
+}
+
+func (x *UpsertUpstreamRequest) GetKeepExistingApiKey() bool {
+	if x != nil {
+		return x.KeepExistingApiKey
+	}
+	return false
+}
+
+func (x *UpsertUpstreamRequest) GetSeedIfEmpty() []*UpstreamRecord {
+	if x != nil {
+		return x.SeedIfEmpty
+	}
+	return nil
+}
+
+func (x *UpsertUpstreamRequest) GetKeepExistingHeaders() bool {
+	if x != nil {
+		return x.KeepExistingHeaders
+	}
+	return false
+}
+
+type UpsertUpstreamResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	Upstream      *UpstreamRecord        `protobuf:"bytes,2,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertUpstreamResponse) Reset() {
+	*x = UpsertUpstreamResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertUpstreamResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertUpstreamResponse) ProtoMessage() {}
+
+func (x *UpsertUpstreamResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertUpstreamResponse.ProtoReflect.Descriptor instead.
+func (*UpsertUpstreamResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *UpsertUpstreamResponse) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *UpsertUpstreamResponse) GetUpstream() *UpstreamRecord {
+	if x != nil {
+		return x.Upstream
+	}
+	return nil
+}
+
+type DeleteUpstreamRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	SeedIfEmpty   []*UpstreamRecord      `protobuf:"bytes,2,rep,name=seed_if_empty,json=seedIfEmpty,proto3" json:"seed_if_empty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteUpstreamRequest) Reset() {
+	*x = DeleteUpstreamRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteUpstreamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteUpstreamRequest) ProtoMessage() {}
+
+func (x *DeleteUpstreamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteUpstreamRequest.ProtoReflect.Descriptor instead.
+func (*DeleteUpstreamRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *DeleteUpstreamRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeleteUpstreamRequest) GetSeedIfEmpty() []*UpstreamRecord {
+	if x != nil {
+		return x.SeedIfEmpty
+	}
+	return nil
+}
+
+type DeleteUpstreamResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteUpstreamResponse) Reset() {
+	*x = DeleteUpstreamResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteUpstreamResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteUpstreamResponse) ProtoMessage() {}
+
+func (x *DeleteUpstreamResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteUpstreamResponse.ProtoReflect.Descriptor instead.
+func (*DeleteUpstreamResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *DeleteUpstreamResponse) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
 var File_api_proto_control_v1_control_proto protoreflect.FileDescriptor
 
 const file_api_proto_control_v1_control_proto_rawDesc = "" +
@@ -1267,7 +3191,167 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	"\x0ebalance_micros\x18\x01 \x01(\x03R\rbalanceMicros\x12'\n" +
 	"\x0freserved_micros\x18\x02 \x01(\x03R\x0ereservedMicros\x120\n" +
 	"\x14total_settled_micros\x18\x03 \x01(\x03R\x12totalSettledMicros\x12*\n" +
-	"\x11usage_event_count\x18\x04 \x01(\x03R\x0fusageEventCount2\xe2\x06\n" +
+	"\x11usage_event_count\x18\x04 \x01(\x03R\x0fusageEventCount\"\x9b\x02\n" +
+	"\n" +
+	"APIKeyInfo\x12\x15\n" +
+	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x1d\n" +
+	"\n" +
+	"key_prefix\x18\x02 \x01(\tR\tkeyPrefix\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1b\n" +
+	"\ttenant_id\x18\x04 \x01(\tR\btenantId\x12\x18\n" +
+	"\arevoked\x18\x05 \x01(\bR\arevoked\x12\x1b\n" +
+	"\trpm_limit\x18\x06 \x01(\x03R\brpmLimit\x12\x1b\n" +
+	"\ttpm_limit\x18\a \x01(\x03R\btpmLimit\x12%\n" +
+	"\x0eallowed_models\x18\b \x03(\tR\rallowedModels\x12+\n" +
+	"\x12created_at_unix_ms\x18\t \x01(\x03R\x0fcreatedAtUnixMs\"\xdd\x01\n" +
+	"\x13CreateAPIKeyRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\trpm_limit\x18\x03 \x01(\x03R\brpmLimit\x12\x1b\n" +
+	"\ttpm_limit\x18\x04 \x01(\x03R\btpmLimit\x124\n" +
+	"\x16initial_balance_micros\x18\x05 \x01(\x03R\x14initialBalanceMicros\x12%\n" +
+	"\x0eallowed_models\x18\x06 \x03(\tR\rallowedModels\"w\n" +
+	"\x14CreateAPIKeyResponse\x12:\n" +
+	"\bkey_info\x18\x01 \x01(\v2\x1f.fluxgate.control.v1.APIKeyInfoR\akeyInfo\x12#\n" +
+	"\rplaintext_key\x18\x02 \x01(\tR\fplaintextKey\"1\n" +
+	"\x12ListAPIKeysRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\"J\n" +
+	"\x13ListAPIKeysResponse\x123\n" +
+	"\x04keys\x18\x01 \x03(\v2\x1f.fluxgate.control.v1.APIKeyInfoR\x04keys\"\xed\x02\n" +
+	"\x13UpdateAPIKeyRequest\x12\x15\n" +
+	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x1f\n" +
+	"\vhas_revoked\x18\x02 \x01(\bR\n" +
+	"hasRevoked\x12\x18\n" +
+	"\arevoked\x18\x03 \x01(\bR\arevoked\x12\"\n" +
+	"\rhas_rpm_limit\x18\x04 \x01(\bR\vhasRpmLimit\x12\x1b\n" +
+	"\trpm_limit\x18\x05 \x01(\x03R\brpmLimit\x12\"\n" +
+	"\rhas_tpm_limit\x18\x06 \x01(\bR\vhasTpmLimit\x12\x1b\n" +
+	"\ttpm_limit\x18\a \x01(\x03R\btpmLimit\x12,\n" +
+	"\x12has_allowed_models\x18\b \x01(\bR\x10hasAllowedModels\x12%\n" +
+	"\x0eallowed_models\x18\t \x03(\tR\rallowedModels\x12\x19\n" +
+	"\bhas_name\x18\n" +
+	" \x01(\bR\ahasName\x12\x12\n" +
+	"\x04name\x18\v \x01(\tR\x04name\"u\n" +
+	"\x14UpdateAPIKeyResponse\x12:\n" +
+	"\bkey_info\x18\x01 \x01(\v2\x1f.fluxgate.control.v1.APIKeyInfoR\akeyInfo\x12!\n" +
+	"\fauth_version\x18\x02 \x01(\x03R\vauthVersion\"\x81\x02\n" +
+	"\n" +
+	"TenantInfo\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12%\n" +
+	"\x0ebalance_micros\x18\x02 \x01(\x03R\rbalanceMicros\x12'\n" +
+	"\x0freserved_micros\x18\x03 \x01(\x03R\x0ereservedMicros\x120\n" +
+	"\x14total_settled_micros\x18\x04 \x01(\x03R\x12totalSettledMicros\x12*\n" +
+	"\x11usage_event_count\x18\x05 \x01(\x03R\x0fusageEventCount\x12(\n" +
+	"\x10active_key_count\x18\x06 \x01(\x03R\x0eactiveKeyCount\"\x14\n" +
+	"\x12ListTenantsRequest\"P\n" +
+	"\x13ListTenantsResponse\x129\n" +
+	"\atenants\x18\x01 \x03(\v2\x1f.fluxgate.control.v1.TenantInfoR\atenants\"\xa5\x01\n" +
+	"\x05TopUp\x12\x19\n" +
+	"\btopup_id\x18\x01 \x01(\tR\atopupId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12#\n" +
+	"\ramount_micros\x18\x03 \x01(\x03R\famountMicros\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\x12+\n" +
+	"\x12created_at_unix_ms\x18\x05 \x01(\x03R\x0fcreatedAtUnixMs\"\x85\x01\n" +
+	"\x12TopUpTenantRequest\x12\x19\n" +
+	"\btopup_id\x18\x01 \x01(\tR\atopupId\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12#\n" +
+	"\ramount_micros\x18\x03 \x01(\x03R\famountMicros\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"\xaf\x01\n" +
+	"\x13TopUpTenantResponse\x12\x18\n" +
+	"\aapplied\x18\x01 \x01(\bR\aapplied\x12%\n" +
+	"\x0ealready_exists\x18\x02 \x01(\bR\ralreadyExists\x12%\n" +
+	"\x0ebalance_micros\x18\x03 \x01(\x03R\rbalanceMicros\x120\n" +
+	"\x05topup\x18\x04 \x01(\v2\x1a.fluxgate.control.v1.TopUpR\x05topup\"F\n" +
+	"\x11ListTopUpsRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"H\n" +
+	"\x12ListTopUpsResponse\x122\n" +
+	"\x06topups\x18\x01 \x03(\v2\x1a.fluxgate.control.v1.TopUpR\x06topups\"\x89\x03\n" +
+	"\fUsageSummary\x12%\n" +
+	"\x0etotal_requests\x18\x01 \x01(\x03R\rtotalRequests\x12)\n" +
+	"\x10success_requests\x18\x02 \x01(\x03R\x0fsuccessRequests\x12%\n" +
+	"\x0eerror_requests\x18\x03 \x01(\x03R\rerrorRequests\x12\x1d\n" +
+	"\n" +
+	"cache_hits\x18\x04 \x01(\x03R\tcacheHits\x12#\n" +
+	"\rprompt_tokens\x18\x05 \x01(\x03R\fpromptTokens\x12+\n" +
+	"\x11completion_tokens\x18\x06 \x01(\x03R\x10completionTokens\x12!\n" +
+	"\ftotal_tokens\x18\a \x01(\x03R\vtotalTokens\x12*\n" +
+	"\x11total_cost_micros\x18\b \x01(\x03R\x0ftotalCostMicros\x12\x1e\n" +
+	"\vavg_ttft_ms\x18\t \x01(\x01R\tavgTtftMs\x12 \n" +
+	"\favg_total_ms\x18\n" +
+	" \x01(\x01R\n" +
+	"avgTotalMs\"\x9b\x02\n" +
+	"\n" +
+	"ModelUsage\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x1a\n" +
+	"\brequests\x18\x02 \x01(\x03R\brequests\x12%\n" +
+	"\x0eerror_requests\x18\x03 \x01(\x03R\rerrorRequests\x12#\n" +
+	"\rprompt_tokens\x18\x04 \x01(\x03R\fpromptTokens\x12+\n" +
+	"\x11completion_tokens\x18\x05 \x01(\x03R\x10completionTokens\x12!\n" +
+	"\ftotal_tokens\x18\x06 \x01(\x03R\vtotalTokens\x12\x1f\n" +
+	"\vcost_micros\x18\a \x01(\x03R\n" +
+	"costMicros\x12\x1e\n" +
+	"\vavg_ttft_ms\x18\b \x01(\x01R\tavgTtftMs\"\x93\x01\n" +
+	"\vUsageBucket\x12$\n" +
+	"\x0ebucket_unix_ms\x18\x01 \x01(\x03R\fbucketUnixMs\x12\x1a\n" +
+	"\brequests\x18\x02 \x01(\x03R\brequests\x12!\n" +
+	"\ftotal_tokens\x18\x03 \x01(\x03R\vtotalTokens\x12\x1f\n" +
+	"\vcost_micros\x18\x04 \x01(\x03R\n" +
+	"costMicros\"\x89\x01\n" +
+	"\x14GetUsageStatsRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x14\n" +
+	"\x05model\x18\x02 \x01(\tR\x05model\x12 \n" +
+	"\ffrom_unix_ms\x18\x03 \x01(\x03R\n" +
+	"fromUnixMs\x12\x1c\n" +
+	"\n" +
+	"to_unix_ms\x18\x04 \x01(\x03R\btoUnixMs\"\xcf\x01\n" +
+	"\x15GetUsageStatsResponse\x12;\n" +
+	"\asummary\x18\x01 \x01(\v2!.fluxgate.control.v1.UsageSummaryR\asummary\x12:\n" +
+	"\bby_model\x18\x02 \x03(\v2\x1f.fluxgate.control.v1.ModelUsageR\abyModel\x12=\n" +
+	"\tby_bucket\x18\x03 \x03(\v2 .fluxgate.control.v1.UsageBucketR\bbyBucket\"\x1a\n" +
+	"\x18GetConfigVersionsRequest\"k\n" +
+	"\x19GetConfigVersionsResponse\x12+\n" +
+	"\x11upstreams_version\x18\x01 \x01(\x03R\x10upstreamsVersion\x12!\n" +
+	"\fauth_version\x18\x02 \x01(\x03R\vauthVersion\"\xed\x04\n" +
+	"\x0eUpstreamRecord\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
+	"\rprovider_type\x18\x02 \x01(\tR\fproviderType\x12\x19\n" +
+	"\bbase_url\x18\x03 \x01(\tR\abaseUrl\x12\x1e\n" +
+	"\vapi_key_ref\x18\x04 \x01(\tR\tapiKeyRef\x12\x16\n" +
+	"\x06models\x18\x05 \x03(\tR\x06models\x12N\n" +
+	"\tmodel_map\x18\x06 \x03(\v21.fluxgate.control.v1.UpstreamRecord.ModelMapEntryR\bmodelMap\x12Z\n" +
+	"\rextra_headers\x18\a \x03(\v25.fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntryR\fextraHeaders\x12\x16\n" +
+	"\x06weight\x18\b \x01(\x05R\x06weight\x12\x1a\n" +
+	"\bpriority\x18\t \x01(\x05R\bpriority\x12\x1d\n" +
+	"\n" +
+	"timeout_ms\x18\n" +
+	" \x01(\x03R\ttimeoutMs\x12\x1b\n" +
+	"\trpm_limit\x18\v \x01(\x03R\brpmLimit\x12\x1b\n" +
+	"\ttpm_limit\x18\f \x01(\x03R\btpmLimit\x12\x18\n" +
+	"\aenabled\x18\r \x01(\bR\aenabled\x1a;\n" +
+	"\rModelMapEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a?\n" +
+	"\x11ExtraHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x16\n" +
+	"\x14ListUpstreamsRequest\"t\n" +
+	"\x15ListUpstreamsResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion\x12A\n" +
+	"\tupstreams\x18\x02 \x03(\v2#.fluxgate.control.v1.UpstreamRecordR\tupstreams\"\x88\x02\n" +
+	"\x15UpsertUpstreamRequest\x12?\n" +
+	"\bupstream\x18\x01 \x01(\v2#.fluxgate.control.v1.UpstreamRecordR\bupstream\x121\n" +
+	"\x15keep_existing_api_key\x18\x02 \x01(\bR\x12keepExistingApiKey\x12G\n" +
+	"\rseed_if_empty\x18\x03 \x03(\v2#.fluxgate.control.v1.UpstreamRecordR\vseedIfEmpty\x122\n" +
+	"\x15keep_existing_headers\x18\x04 \x01(\bR\x13keepExistingHeaders\"s\n" +
+	"\x16UpsertUpstreamResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion\x12?\n" +
+	"\bupstream\x18\x02 \x01(\v2#.fluxgate.control.v1.UpstreamRecordR\bupstream\"t\n" +
+	"\x15DeleteUpstreamRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12G\n" +
+	"\rseed_if_empty\x18\x02 \x03(\v2#.fluxgate.control.v1.UpstreamRecordR\vseedIfEmpty\"2\n" +
+	"\x16DeleteUpstreamResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x03R\aversion2\xcb\x0f\n" +
 	"\x0eControlService\x12i\n" +
 	"\x0eValidateAPIKey\x12*.fluxgate.control.v1.ValidateAPIKeyRequest\x1a+.fluxgate.control.v1.ValidateAPIKeyResponse\x12c\n" +
 	"\fGetKeyPolicy\x12(.fluxgate.control.v1.GetKeyPolicyRequest\x1a).fluxgate.control.v1.GetKeyPolicyResponse\x12u\n" +
@@ -1276,7 +3360,19 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	"\vSettleQuota\x12'.fluxgate.control.v1.SettleQuotaRequest\x1a(.fluxgate.control.v1.SettleQuotaResponse\x12`\n" +
 	"\vRefundQuota\x12'.fluxgate.control.v1.RefundQuotaRequest\x1a(.fluxgate.control.v1.RefundQuotaResponse\x12o\n" +
 	"\x10IngestUsageBatch\x12,.fluxgate.control.v1.IngestUsageBatchRequest\x1a-.fluxgate.control.v1.IngestUsageBatchResponse\x12o\n" +
-	"\x10GetTenantBalance\x12,.fluxgate.control.v1.GetTenantBalanceRequest\x1a-.fluxgate.control.v1.GetTenantBalanceResponseB=Z;github.com/fluxgate/fluxgate/api/proto/control/v1;controlv1b\x06proto3"
+	"\x10GetTenantBalance\x12,.fluxgate.control.v1.GetTenantBalanceRequest\x1a-.fluxgate.control.v1.GetTenantBalanceResponse\x12c\n" +
+	"\fCreateAPIKey\x12(.fluxgate.control.v1.CreateAPIKeyRequest\x1a).fluxgate.control.v1.CreateAPIKeyResponse\x12`\n" +
+	"\vListAPIKeys\x12'.fluxgate.control.v1.ListAPIKeysRequest\x1a(.fluxgate.control.v1.ListAPIKeysResponse\x12c\n" +
+	"\fUpdateAPIKey\x12(.fluxgate.control.v1.UpdateAPIKeyRequest\x1a).fluxgate.control.v1.UpdateAPIKeyResponse\x12`\n" +
+	"\vListTenants\x12'.fluxgate.control.v1.ListTenantsRequest\x1a(.fluxgate.control.v1.ListTenantsResponse\x12`\n" +
+	"\vTopUpTenant\x12'.fluxgate.control.v1.TopUpTenantRequest\x1a(.fluxgate.control.v1.TopUpTenantResponse\x12]\n" +
+	"\n" +
+	"ListTopUps\x12&.fluxgate.control.v1.ListTopUpsRequest\x1a'.fluxgate.control.v1.ListTopUpsResponse\x12f\n" +
+	"\rGetUsageStats\x12).fluxgate.control.v1.GetUsageStatsRequest\x1a*.fluxgate.control.v1.GetUsageStatsResponse\x12r\n" +
+	"\x11GetConfigVersions\x12-.fluxgate.control.v1.GetConfigVersionsRequest\x1a..fluxgate.control.v1.GetConfigVersionsResponse\x12f\n" +
+	"\rListUpstreams\x12).fluxgate.control.v1.ListUpstreamsRequest\x1a*.fluxgate.control.v1.ListUpstreamsResponse\x12i\n" +
+	"\x0eUpsertUpstream\x12*.fluxgate.control.v1.UpsertUpstreamRequest\x1a+.fluxgate.control.v1.UpsertUpstreamResponse\x12i\n" +
+	"\x0eDeleteUpstream\x12*.fluxgate.control.v1.DeleteUpstreamRequest\x1a+.fluxgate.control.v1.DeleteUpstreamResponseB=Z;github.com/fluxgate/fluxgate/api/proto/control/v1;controlv1b\x06proto3"
 
 var (
 	file_api_proto_control_v1_control_proto_rawDescOnce sync.Once
@@ -1290,7 +3386,7 @@ func file_api_proto_control_v1_control_proto_rawDescGZIP() []byte {
 	return file_api_proto_control_v1_control_proto_rawDescData
 }
 
-var file_api_proto_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_api_proto_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_api_proto_control_v1_control_proto_goTypes = []any{
 	(*ValidateAPIKeyRequest)(nil),      // 0: fluxgate.control.v1.ValidateAPIKeyRequest
 	(*ValidateAPIKeyResponse)(nil),     // 1: fluxgate.control.v1.ValidateAPIKeyResponse
@@ -1309,30 +3405,99 @@ var file_api_proto_control_v1_control_proto_goTypes = []any{
 	(*IngestUsageBatchResponse)(nil),   // 14: fluxgate.control.v1.IngestUsageBatchResponse
 	(*GetTenantBalanceRequest)(nil),    // 15: fluxgate.control.v1.GetTenantBalanceRequest
 	(*GetTenantBalanceResponse)(nil),   // 16: fluxgate.control.v1.GetTenantBalanceResponse
+	(*APIKeyInfo)(nil),                 // 17: fluxgate.control.v1.APIKeyInfo
+	(*CreateAPIKeyRequest)(nil),        // 18: fluxgate.control.v1.CreateAPIKeyRequest
+	(*CreateAPIKeyResponse)(nil),       // 19: fluxgate.control.v1.CreateAPIKeyResponse
+	(*ListAPIKeysRequest)(nil),         // 20: fluxgate.control.v1.ListAPIKeysRequest
+	(*ListAPIKeysResponse)(nil),        // 21: fluxgate.control.v1.ListAPIKeysResponse
+	(*UpdateAPIKeyRequest)(nil),        // 22: fluxgate.control.v1.UpdateAPIKeyRequest
+	(*UpdateAPIKeyResponse)(nil),       // 23: fluxgate.control.v1.UpdateAPIKeyResponse
+	(*TenantInfo)(nil),                 // 24: fluxgate.control.v1.TenantInfo
+	(*ListTenantsRequest)(nil),         // 25: fluxgate.control.v1.ListTenantsRequest
+	(*ListTenantsResponse)(nil),        // 26: fluxgate.control.v1.ListTenantsResponse
+	(*TopUp)(nil),                      // 27: fluxgate.control.v1.TopUp
+	(*TopUpTenantRequest)(nil),         // 28: fluxgate.control.v1.TopUpTenantRequest
+	(*TopUpTenantResponse)(nil),        // 29: fluxgate.control.v1.TopUpTenantResponse
+	(*ListTopUpsRequest)(nil),          // 30: fluxgate.control.v1.ListTopUpsRequest
+	(*ListTopUpsResponse)(nil),         // 31: fluxgate.control.v1.ListTopUpsResponse
+	(*UsageSummary)(nil),               // 32: fluxgate.control.v1.UsageSummary
+	(*ModelUsage)(nil),                 // 33: fluxgate.control.v1.ModelUsage
+	(*UsageBucket)(nil),                // 34: fluxgate.control.v1.UsageBucket
+	(*GetUsageStatsRequest)(nil),       // 35: fluxgate.control.v1.GetUsageStatsRequest
+	(*GetUsageStatsResponse)(nil),      // 36: fluxgate.control.v1.GetUsageStatsResponse
+	(*GetConfigVersionsRequest)(nil),   // 37: fluxgate.control.v1.GetConfigVersionsRequest
+	(*GetConfigVersionsResponse)(nil),  // 38: fluxgate.control.v1.GetConfigVersionsResponse
+	(*UpstreamRecord)(nil),             // 39: fluxgate.control.v1.UpstreamRecord
+	(*ListUpstreamsRequest)(nil),       // 40: fluxgate.control.v1.ListUpstreamsRequest
+	(*ListUpstreamsResponse)(nil),      // 41: fluxgate.control.v1.ListUpstreamsResponse
+	(*UpsertUpstreamRequest)(nil),      // 42: fluxgate.control.v1.UpsertUpstreamRequest
+	(*UpsertUpstreamResponse)(nil),     // 43: fluxgate.control.v1.UpsertUpstreamResponse
+	(*DeleteUpstreamRequest)(nil),      // 44: fluxgate.control.v1.DeleteUpstreamRequest
+	(*DeleteUpstreamResponse)(nil),     // 45: fluxgate.control.v1.DeleteUpstreamResponse
+	nil,                                // 46: fluxgate.control.v1.UpstreamRecord.ModelMapEntry
+	nil,                                // 47: fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntry
 }
 var file_api_proto_control_v1_control_proto_depIdxs = []int32{
 	12, // 0: fluxgate.control.v1.IngestUsageBatchRequest.events:type_name -> fluxgate.control.v1.UsageEvent
-	0,  // 1: fluxgate.control.v1.ControlService.ValidateAPIKey:input_type -> fluxgate.control.v1.ValidateAPIKeyRequest
-	2,  // 2: fluxgate.control.v1.ControlService.GetKeyPolicy:input_type -> fluxgate.control.v1.GetKeyPolicyRequest
-	4,  // 3: fluxgate.control.v1.ControlService.ExpireReservations:input_type -> fluxgate.control.v1.ExpireReservationsRequest
-	6,  // 4: fluxgate.control.v1.ControlService.ReserveQuota:input_type -> fluxgate.control.v1.ReserveQuotaRequest
-	8,  // 5: fluxgate.control.v1.ControlService.SettleQuota:input_type -> fluxgate.control.v1.SettleQuotaRequest
-	10, // 6: fluxgate.control.v1.ControlService.RefundQuota:input_type -> fluxgate.control.v1.RefundQuotaRequest
-	13, // 7: fluxgate.control.v1.ControlService.IngestUsageBatch:input_type -> fluxgate.control.v1.IngestUsageBatchRequest
-	15, // 8: fluxgate.control.v1.ControlService.GetTenantBalance:input_type -> fluxgate.control.v1.GetTenantBalanceRequest
-	1,  // 9: fluxgate.control.v1.ControlService.ValidateAPIKey:output_type -> fluxgate.control.v1.ValidateAPIKeyResponse
-	3,  // 10: fluxgate.control.v1.ControlService.GetKeyPolicy:output_type -> fluxgate.control.v1.GetKeyPolicyResponse
-	5,  // 11: fluxgate.control.v1.ControlService.ExpireReservations:output_type -> fluxgate.control.v1.ExpireReservationsResponse
-	7,  // 12: fluxgate.control.v1.ControlService.ReserveQuota:output_type -> fluxgate.control.v1.ReserveQuotaResponse
-	9,  // 13: fluxgate.control.v1.ControlService.SettleQuota:output_type -> fluxgate.control.v1.SettleQuotaResponse
-	11, // 14: fluxgate.control.v1.ControlService.RefundQuota:output_type -> fluxgate.control.v1.RefundQuotaResponse
-	14, // 15: fluxgate.control.v1.ControlService.IngestUsageBatch:output_type -> fluxgate.control.v1.IngestUsageBatchResponse
-	16, // 16: fluxgate.control.v1.ControlService.GetTenantBalance:output_type -> fluxgate.control.v1.GetTenantBalanceResponse
-	9,  // [9:17] is the sub-list for method output_type
-	1,  // [1:9] is the sub-list for method input_type
-	1,  // [1:1] is the sub-list for extension type_name
-	1,  // [1:1] is the sub-list for extension extendee
-	0,  // [0:1] is the sub-list for field type_name
+	17, // 1: fluxgate.control.v1.CreateAPIKeyResponse.key_info:type_name -> fluxgate.control.v1.APIKeyInfo
+	17, // 2: fluxgate.control.v1.ListAPIKeysResponse.keys:type_name -> fluxgate.control.v1.APIKeyInfo
+	17, // 3: fluxgate.control.v1.UpdateAPIKeyResponse.key_info:type_name -> fluxgate.control.v1.APIKeyInfo
+	24, // 4: fluxgate.control.v1.ListTenantsResponse.tenants:type_name -> fluxgate.control.v1.TenantInfo
+	27, // 5: fluxgate.control.v1.TopUpTenantResponse.topup:type_name -> fluxgate.control.v1.TopUp
+	27, // 6: fluxgate.control.v1.ListTopUpsResponse.topups:type_name -> fluxgate.control.v1.TopUp
+	32, // 7: fluxgate.control.v1.GetUsageStatsResponse.summary:type_name -> fluxgate.control.v1.UsageSummary
+	33, // 8: fluxgate.control.v1.GetUsageStatsResponse.by_model:type_name -> fluxgate.control.v1.ModelUsage
+	34, // 9: fluxgate.control.v1.GetUsageStatsResponse.by_bucket:type_name -> fluxgate.control.v1.UsageBucket
+	46, // 10: fluxgate.control.v1.UpstreamRecord.model_map:type_name -> fluxgate.control.v1.UpstreamRecord.ModelMapEntry
+	47, // 11: fluxgate.control.v1.UpstreamRecord.extra_headers:type_name -> fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntry
+	39, // 12: fluxgate.control.v1.ListUpstreamsResponse.upstreams:type_name -> fluxgate.control.v1.UpstreamRecord
+	39, // 13: fluxgate.control.v1.UpsertUpstreamRequest.upstream:type_name -> fluxgate.control.v1.UpstreamRecord
+	39, // 14: fluxgate.control.v1.UpsertUpstreamRequest.seed_if_empty:type_name -> fluxgate.control.v1.UpstreamRecord
+	39, // 15: fluxgate.control.v1.UpsertUpstreamResponse.upstream:type_name -> fluxgate.control.v1.UpstreamRecord
+	39, // 16: fluxgate.control.v1.DeleteUpstreamRequest.seed_if_empty:type_name -> fluxgate.control.v1.UpstreamRecord
+	0,  // 17: fluxgate.control.v1.ControlService.ValidateAPIKey:input_type -> fluxgate.control.v1.ValidateAPIKeyRequest
+	2,  // 18: fluxgate.control.v1.ControlService.GetKeyPolicy:input_type -> fluxgate.control.v1.GetKeyPolicyRequest
+	4,  // 19: fluxgate.control.v1.ControlService.ExpireReservations:input_type -> fluxgate.control.v1.ExpireReservationsRequest
+	6,  // 20: fluxgate.control.v1.ControlService.ReserveQuota:input_type -> fluxgate.control.v1.ReserveQuotaRequest
+	8,  // 21: fluxgate.control.v1.ControlService.SettleQuota:input_type -> fluxgate.control.v1.SettleQuotaRequest
+	10, // 22: fluxgate.control.v1.ControlService.RefundQuota:input_type -> fluxgate.control.v1.RefundQuotaRequest
+	13, // 23: fluxgate.control.v1.ControlService.IngestUsageBatch:input_type -> fluxgate.control.v1.IngestUsageBatchRequest
+	15, // 24: fluxgate.control.v1.ControlService.GetTenantBalance:input_type -> fluxgate.control.v1.GetTenantBalanceRequest
+	18, // 25: fluxgate.control.v1.ControlService.CreateAPIKey:input_type -> fluxgate.control.v1.CreateAPIKeyRequest
+	20, // 26: fluxgate.control.v1.ControlService.ListAPIKeys:input_type -> fluxgate.control.v1.ListAPIKeysRequest
+	22, // 27: fluxgate.control.v1.ControlService.UpdateAPIKey:input_type -> fluxgate.control.v1.UpdateAPIKeyRequest
+	25, // 28: fluxgate.control.v1.ControlService.ListTenants:input_type -> fluxgate.control.v1.ListTenantsRequest
+	28, // 29: fluxgate.control.v1.ControlService.TopUpTenant:input_type -> fluxgate.control.v1.TopUpTenantRequest
+	30, // 30: fluxgate.control.v1.ControlService.ListTopUps:input_type -> fluxgate.control.v1.ListTopUpsRequest
+	35, // 31: fluxgate.control.v1.ControlService.GetUsageStats:input_type -> fluxgate.control.v1.GetUsageStatsRequest
+	37, // 32: fluxgate.control.v1.ControlService.GetConfigVersions:input_type -> fluxgate.control.v1.GetConfigVersionsRequest
+	40, // 33: fluxgate.control.v1.ControlService.ListUpstreams:input_type -> fluxgate.control.v1.ListUpstreamsRequest
+	42, // 34: fluxgate.control.v1.ControlService.UpsertUpstream:input_type -> fluxgate.control.v1.UpsertUpstreamRequest
+	44, // 35: fluxgate.control.v1.ControlService.DeleteUpstream:input_type -> fluxgate.control.v1.DeleteUpstreamRequest
+	1,  // 36: fluxgate.control.v1.ControlService.ValidateAPIKey:output_type -> fluxgate.control.v1.ValidateAPIKeyResponse
+	3,  // 37: fluxgate.control.v1.ControlService.GetKeyPolicy:output_type -> fluxgate.control.v1.GetKeyPolicyResponse
+	5,  // 38: fluxgate.control.v1.ControlService.ExpireReservations:output_type -> fluxgate.control.v1.ExpireReservationsResponse
+	7,  // 39: fluxgate.control.v1.ControlService.ReserveQuota:output_type -> fluxgate.control.v1.ReserveQuotaResponse
+	9,  // 40: fluxgate.control.v1.ControlService.SettleQuota:output_type -> fluxgate.control.v1.SettleQuotaResponse
+	11, // 41: fluxgate.control.v1.ControlService.RefundQuota:output_type -> fluxgate.control.v1.RefundQuotaResponse
+	14, // 42: fluxgate.control.v1.ControlService.IngestUsageBatch:output_type -> fluxgate.control.v1.IngestUsageBatchResponse
+	16, // 43: fluxgate.control.v1.ControlService.GetTenantBalance:output_type -> fluxgate.control.v1.GetTenantBalanceResponse
+	19, // 44: fluxgate.control.v1.ControlService.CreateAPIKey:output_type -> fluxgate.control.v1.CreateAPIKeyResponse
+	21, // 45: fluxgate.control.v1.ControlService.ListAPIKeys:output_type -> fluxgate.control.v1.ListAPIKeysResponse
+	23, // 46: fluxgate.control.v1.ControlService.UpdateAPIKey:output_type -> fluxgate.control.v1.UpdateAPIKeyResponse
+	26, // 47: fluxgate.control.v1.ControlService.ListTenants:output_type -> fluxgate.control.v1.ListTenantsResponse
+	29, // 48: fluxgate.control.v1.ControlService.TopUpTenant:output_type -> fluxgate.control.v1.TopUpTenantResponse
+	31, // 49: fluxgate.control.v1.ControlService.ListTopUps:output_type -> fluxgate.control.v1.ListTopUpsResponse
+	36, // 50: fluxgate.control.v1.ControlService.GetUsageStats:output_type -> fluxgate.control.v1.GetUsageStatsResponse
+	38, // 51: fluxgate.control.v1.ControlService.GetConfigVersions:output_type -> fluxgate.control.v1.GetConfigVersionsResponse
+	41, // 52: fluxgate.control.v1.ControlService.ListUpstreams:output_type -> fluxgate.control.v1.ListUpstreamsResponse
+	43, // 53: fluxgate.control.v1.ControlService.UpsertUpstream:output_type -> fluxgate.control.v1.UpsertUpstreamResponse
+	45, // 54: fluxgate.control.v1.ControlService.DeleteUpstream:output_type -> fluxgate.control.v1.DeleteUpstreamResponse
+	36, // [36:55] is the sub-list for method output_type
+	17, // [17:36] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_control_v1_control_proto_init() }
@@ -1346,7 +3511,7 @@ func file_api_proto_control_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_control_v1_control_proto_rawDesc), len(file_api_proto_control_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

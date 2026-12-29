@@ -12,6 +12,17 @@ service ControlService {
   rpc RefundQuota(RefundQuotaRequest) returns (RefundQuotaResponse);
   rpc IngestUsageBatch(IngestUsageBatchRequest) returns (IngestUsageBatchResponse);
   rpc GetTenantBalance(GetTenantBalanceRequest) returns (GetTenantBalanceResponse);
+  rpc CreateAPIKey(CreateAPIKeyRequest) returns (CreateAPIKeyResponse);
+  rpc ListAPIKeys(ListAPIKeysRequest) returns (ListAPIKeysResponse);
+  rpc UpdateAPIKey(UpdateAPIKeyRequest) returns (UpdateAPIKeyResponse);
+  rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse);
+  rpc TopUpTenant(TopUpTenantRequest) returns (TopUpTenantResponse);
+  rpc ListTopUps(ListTopUpsRequest) returns (ListTopUpsResponse);
+  rpc GetUsageStats(GetUsageStatsRequest) returns (GetUsageStatsResponse);
+  rpc GetConfigVersions(GetConfigVersionsRequest) returns (GetConfigVersionsResponse);
+  rpc ListUpstreams(ListUpstreamsRequest) returns (ListUpstreamsResponse);
+  rpc UpsertUpstream(UpsertUpstreamRequest) returns (UpsertUpstreamResponse);
+  rpc DeleteUpstream(DeleteUpstreamRequest) returns (DeleteUpstreamResponse);
 }
 
 message ValidateAPIKeyRequest { string key_hash = 1; }
@@ -102,4 +113,198 @@ message GetTenantBalanceResponse {
   int64 reserved_micros = 2;
   int64 total_settled_micros = 3;
   int64 usage_event_count = 4;
+}
+
+message APIKeyInfo {
+  string key_id = 1;
+  string key_prefix = 2;
+  string name = 3;
+  string tenant_id = 4;
+  bool revoked = 5;
+  int64 rpm_limit = 6;
+  int64 tpm_limit = 7;
+  repeated string allowed_models = 8;
+  int64 created_at_unix_ms = 9;
+}
+
+message CreateAPIKeyRequest {
+  string tenant_id = 1;
+  string name = 2;
+  int64 rpm_limit = 3;
+  int64 tpm_limit = 4;
+  int64 initial_balance_micros = 5;
+  repeated string allowed_models = 6;
+}
+
+message CreateAPIKeyResponse {
+  APIKeyInfo key_info = 1;
+  string plaintext_key = 2;
+}
+
+message ListAPIKeysRequest {
+  string tenant_id = 1;
+}
+
+message ListAPIKeysResponse {
+  repeated APIKeyInfo keys = 1;
+}
+
+message UpdateAPIKeyRequest {
+  string key_id = 1;
+  bool has_revoked = 2;
+  bool revoked = 3;
+  bool has_rpm_limit = 4;
+  int64 rpm_limit = 5;
+  bool has_tpm_limit = 6;
+  int64 tpm_limit = 7;
+  bool has_allowed_models = 8;
+  repeated string allowed_models = 9;
+  bool has_name = 10;
+  string name = 11;
+}
+
+message UpdateAPIKeyResponse {
+  APIKeyInfo key_info = 1;
+  int64 auth_version = 2;
+}
+
+message TenantInfo {
+  string tenant_id = 1;
+  int64 balance_micros = 2;
+  int64 reserved_micros = 3;
+  int64 total_settled_micros = 4;
+  int64 usage_event_count = 5;
+  int64 active_key_count = 6;
+}
+
+message ListTenantsRequest {}
+
+message ListTenantsResponse {
+  repeated TenantInfo tenants = 1;
+}
+
+message TopUp {
+  string topup_id = 1;
+  string tenant_id = 2;
+  int64 amount_micros = 3;
+  string note = 4;
+  int64 created_at_unix_ms = 5;
+}
+
+message TopUpTenantRequest {
+  string topup_id = 1;
+  string tenant_id = 2;
+  int64 amount_micros = 3;
+  string note = 4;
+}
+
+message TopUpTenantResponse {
+  bool applied = 1;
+  bool already_exists = 2;
+  int64 balance_micros = 3;
+  TopUp topup = 4;
+}
+
+message ListTopUpsRequest {
+  string tenant_id = 1;
+  int32 limit = 2;
+}
+
+message ListTopUpsResponse {
+  repeated TopUp topups = 1;
+}
+
+message UsageSummary {
+  int64 total_requests = 1;
+  int64 success_requests = 2;
+  int64 error_requests = 3;
+  int64 cache_hits = 4;
+  int64 prompt_tokens = 5;
+  int64 completion_tokens = 6;
+  int64 total_tokens = 7;
+  int64 total_cost_micros = 8;
+  double avg_ttft_ms = 9;
+  double avg_total_ms = 10;
+}
+
+message ModelUsage {
+  string model = 1;
+  int64 requests = 2;
+  int64 error_requests = 3;
+  int64 prompt_tokens = 4;
+  int64 completion_tokens = 5;
+  int64 total_tokens = 6;
+  int64 cost_micros = 7;
+  double avg_ttft_ms = 8;
+}
+
+message UsageBucket {
+  int64 bucket_unix_ms = 1;
+  int64 requests = 2;
+  int64 total_tokens = 3;
+  int64 cost_micros = 4;
+}
+
+message GetUsageStatsRequest {
+  string tenant_id = 1;
+  string model = 2;
+  int64 from_unix_ms = 3;
+  int64 to_unix_ms = 4;
+}
+
+message GetUsageStatsResponse {
+  UsageSummary summary = 1;
+  repeated ModelUsage by_model = 2;
+  repeated UsageBucket by_bucket = 3;
+}
+
+message GetConfigVersionsRequest {}
+
+message GetConfigVersionsResponse {
+  int64 upstreams_version = 1;
+  int64 auth_version = 2;
+}
+
+message UpstreamRecord {
+  string name = 1;
+  string provider_type = 2;
+  string base_url = 3;
+  string api_key_ref = 4;
+  repeated string models = 5;
+  map<string, string> model_map = 6;
+  map<string, string> extra_headers = 7;
+  int32 weight = 8;
+  int32 priority = 9;
+  int64 timeout_ms = 10;
+  int64 rpm_limit = 11;
+  int64 tpm_limit = 12;
+  bool enabled = 13;
+}
+
+message ListUpstreamsRequest {}
+
+message ListUpstreamsResponse {
+  int64 version = 1;
+  repeated UpstreamRecord upstreams = 2;
+}
+
+message UpsertUpstreamRequest {
+  UpstreamRecord upstream = 1;
+  bool keep_existing_api_key = 2;
+  repeated UpstreamRecord seed_if_empty = 3;
+  bool keep_existing_headers = 4;
+}
+
+message UpsertUpstreamResponse {
+  int64 version = 1;
+  UpstreamRecord upstream = 2;
+}
+
+message DeleteUpstreamRequest {
+  string name = 1;
+  repeated UpstreamRecord seed_if_empty = 2;
+}
+
+message DeleteUpstreamResponse {
+  int64 version = 1;
 }

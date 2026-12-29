@@ -108,7 +108,7 @@ func serve(ctx context.Context, c *config.Config, store batch.Store, id, metrics
 	defer profile.Shutdown(context.Background())
 	runner := worker.Runner{Limiter: ratelimit.New(client, c.RateLimit.DegradeMode, c.Redis.Timeout, nil), Tracing: tracing, ID: id, Config: c, Queue: queue.New(client, queue.Options{}), Store: store,
 		Router: routes, Log: observability.NewLogger(os.Stdout, c.Logging)}
-	if c.Auth.Enabled {
+	if c.Auth.Enabled || c.Admin.Enabled {
 		conn, err := control.NewClientWithOptions(c.Control.Addr, c.Control.Timeout, c.Control)
 		if err != nil {
 			return err

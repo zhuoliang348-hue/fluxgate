@@ -15,9 +15,13 @@ import (
 
 // Upstream is shared by all models served by the same endpoint.
 type Upstream struct {
-	Config    config.UpstreamConfig
-	Provider  adapter.Provider
-	Breaker   *circuitbreaker.Breaker
+	Config   config.UpstreamConfig
+	Provider adapter.Provider
+	Breaker  *circuitbreaker.Breaker
+	*latency
+}
+
+type latency struct {
 	mu        sync.Mutex
 	latencyMS float64
 	sampled   bool
@@ -58,6 +62,7 @@ type Router struct {
 	cfg      config.RoutingConfig
 	models   map[string][]*group
 	breakers map[string]*circuitbreaker.Breaker
+	byName   map[string]*Upstream
 }
 
 type group struct {
@@ -75,10 +80,14 @@ type node struct {
 }
 
 func New(cfg config.RoutingConfig, upstreams []*Upstream) *Router {
-	r := &Router{cfg: cfg, models: make(map[string][]*group), breakers: make(map[string]*circuitbreaker.Breaker)}
+	r := &Router{cfg: cfg, byName: make(map[string]*Upstream), models: make(map[string][]*group), breakers: make(map[string]*circuitbreaker.Breaker)}
 	sorted := slices.Clone(upstreams)
 	slices.SortStableFunc(sorted, func(a, b *Upstream) int { return a.Config.Priority - b.Config.Priority })
 	for _, u := range sorted {
+		if u.latency == nil {
+			u.latency = new(latency)
+		}
+		r.byName[u.Config.Name] = u
 		r.breakers[u.Config.Name] = u.Breaker
 		seen := make(map[string]bool)
 		for _, m := range u.Config.Models {

@@ -136,7 +136,7 @@ func TestCanceledAttemptCannotTripOrRetry(t *testing.T) {
 	cfg.CircuitBreaker.ConsecutiveFailures = 1
 	a := &router.Upstream{Config: config.UpstreamConfig{Name: "a", Models: []string{"m"}, Weight: 1}, Breaker: cb.New(cfg.CircuitBreaker, nil)}
 	b := &router.Upstream{Config: config.UpstreamConfig{Name: "b", Models: []string{"m"}, Weight: 1}, Breaker: cb.New(cfg.CircuitBreaker, nil)}
-	s := Server{maxAttempts: 2, router: router.New(cfg.Routing, []*router.Upstream{a, b})}
+	s := routerSnapshot{maxAttempts: 2, router: router.New(cfg.Routing, []*router.Upstream{a, b})}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	run := func() {
@@ -170,7 +170,7 @@ func TestStreamLatencyUsesFirstFrame(t *testing.T) {
 	if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}
-	l, err := s.router.Select("mock-gpt", nil)
+	l, err := s.snapshot.Load().router.Select("mock-gpt", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,7 @@
 
 **用 Go 构建的 OpenAI 兼容 LLM 网关。** 一个入口支持 JSON、逐帧 SSE 和异步批处理。网关决定走哪个上游，控制面管余额和用量，Worker 在进程崩溃后接管未完成的任务。
 
-[本地体验](#本地启动) · [全栈启动](#全栈启动) · [性能与火焰图](docs/performance-report.md) · [验收记录](docs/M5-acceptance.md)
+[本地体验](#本地启动) · [全栈启动](#全栈启动) · [性能与火焰图](docs/performance-report.md) · [管理控制台与验收记录](docs/M7-acceptance.md)
 
 ## 核心设计
 
@@ -57,7 +57,7 @@ flowchart LR
     A -.-> PP
 ```
 
-## 五个里程碑
+## 里程碑
 
 | 里程碑 | 主要技术 | 可以复核的结果 |
 | --- | --- | --- |
@@ -66,6 +66,8 @@ flowchart LR
 | [M3 · 多租户账本](docs/M3-acceptance.md) | gRPC、Redis Lua、PostgreSQL、SendBatch | 双网关 200 条事件，结算 992 微美元，差额为 0 |
 | [M4 · 批处理](docs/M4-acceptance.md) | 七个 Lua 原语、双层 Fencing、修复扫描 | 在途 Worker 被强杀后接管成功，悬挂预扣为 0 |
 | [M5 · 观测与交付](docs/M5-acceptance.md) | Prometheus、Grafana、OpenTelemetry、pprof、Compose、CI | 两轮全量竞态回归通过，观测包覆盖率均为 97.1% |
+| [M6 · 生产加固](docs/M6-acceptance.md) | 预扣过期回收、批次准入、TLS 和上游适配 | 可复核账务回收、限流及流式结算 |
+| [M7 · 动态控制面](docs/M7-acceptance.md) | Go 内嵌控制台、原子路由快照、版本同步 | 本机密钥吊销即时生效，同一充值编号并发提交 20 次只入账一次 |
 
 ## 性能摘要
 
@@ -79,6 +81,8 @@ flowchart LR
 Windows amd64 上的回环测量。代理数据取三轮中位数，数据库吞吐含尾批排空。同步提交 P99 为 8.3485 ms，异步入队 P99 为 1 µs，确认点不同。详见[原始命令输出、统计口径及 CPU 火焰图](docs/performance-report.md)。这些结果不能直接外推在线模型的容量。
 
 ## 本地启动
+
+如需管理上游、密钥、租户和用量，请参阅[控制台启动与安全配置](docs/M7-acceptance.md)。控制台默认关闭。
 
 使用 Go 1.27.5 或更高版本。一分钟体验只访问本机 Mock，无需模型账户或 API Key。在仓库根目录运行以下命令。
 

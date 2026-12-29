@@ -85,3 +85,34 @@ func BenchmarkAuthHit(b *testing.B) {
 		}
 	}
 }
+
+func TestM7InvalidateDuringLookup(t *testing.T) {
+	var a *Authenticator
+	count := 0
+	a = New(validator(func(context.Context, string) (ledger.Key, error) {
+		count++
+		if count == 1 {
+			a.InvalidateKeyID("k")
+		}
+		return ledger.Key{KeyID: "k"}, nil
+	}), time.Hour, nil)
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Authorization", "Bearer example")
+	for i := range 5 {
+		if i == 2 {
+			a.InvalidateKeyID("other")
+		}
+		if i == 3 {
+			a.InvalidateKeyID("k")
+		}
+		if i == 4 {
+			a.InvalidateAll()
+		}
+		if _, err := a.Authenticate(req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if count != 4 {
+		t.Fatal(count)
+	}
+}

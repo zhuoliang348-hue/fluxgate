@@ -17,10 +17,19 @@ import (
 	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/ratelimit"
+	"github.com/fluxgate/fluxgate/internal/upstream"
 	"go.yaml.in/yaml/v3"
 )
 
+type AdminConfig struct {
+	Enabled    bool   `yaml:"enabled"`
+	Token      string `yaml:"token"`
+	ListenAddr string `yaml:"listen_addr"`
+}
+
 type Config struct {
+	seedRefs       map[string]secretRefs
+	Admin          AdminConfig          `yaml:"admin"`
 	Tracing        TracingConfig        `yaml:"tracing"`
 	Pprof          PprofConfig          `yaml:"pprof"`
 	Server         ServerConfig         `yaml:"server"`
@@ -99,6 +108,7 @@ type AuthConfig struct {
 	CacheTTL time.Duration `yaml:"cache_ttl"`
 }
 type ControlConfig struct {
+	SyncInterval  time.Duration `yaml:"sync_interval"`
 	AuthToken     string        `yaml:"auth_token"`
 	TLSEnabled    bool          `yaml:"tls_enabled"`
 	TLSCertFile   string        `yaml:"tls_cert_file"`
@@ -150,7 +160,7 @@ func Defaults() Config {
 		Cache:          CacheConfig{Enabled: true, MaxEntries: 1024, MaxBytes: 32 << 20, DefaultTTL: time.Minute, RequireZeroTemp: true},
 		Proxy:          ProxyConfig{AllowMockHeaders: new(true)},
 		Auth:           AuthConfig{CacheTTL: 10 * time.Second},
-		Control:        ControlConfig{Addr: "127.0.0.1:9092", Timeout: 2 * time.Second},
+		Control:        ControlConfig{SyncInterval: 5 * time.Second, Addr: "127.0.0.1:9092", Timeout: 2 * time.Second},
 		Redis:          RedisConfig{Timeout: 100 * time.Millisecond},
 		RateLimit:      RateLimitConfig{DegradeMode: ratelimit.LocalFallback},
 		Pricing:        ledger.Pricing{Default: ledger.Price{PromptMicrosPer1K: 1000, CompletionMicrosPer1K: 2000}, DefaultMaxTokens: 1024},
@@ -184,20 +194,7 @@ type TransportConfig struct {
 	DialTimeout           time.Duration `yaml:"dial_timeout"`
 }
 
-type UpstreamConfig struct {
-	RPMLimit     int64             `yaml:"rpm_limit"`
-	TPMLimit     int64             `yaml:"tpm_limit"`
-	ModelMap     map[string]string `yaml:"model_map"`
-	ExtraHeaders map[string]string `yaml:"extra_headers"`
-	Name         string            `yaml:"name"`
-	ProviderType string            `yaml:"provider_type"`
-	BaseURL      string            `yaml:"base_url"`
-	APIKey       string            `yaml:"api_key"`
-	Models       []string          `yaml:"models"`
-	Weight       int               `yaml:"weight"`
-	Priority     int               `yaml:"priority"`
-	Timeout      time.Duration     `yaml:"timeout"`
-}
+type UpstreamConfig = upstream.UpstreamConfig
 
 func Load(path string) (*Config, error) {
 	f, err := os.Open(path)
@@ -212,6 +209,13 @@ func Load(path string) (*Config, error) {
 	}
 	if err := dec.Decode(new(any)); err != io.EOF {
 		return nil, errors.New("expected exactly one YAML document")
+	}
+	// Save provider credential references before expanding the runtime values.
+	var source struct {
+		Upstreams []secretRefs `yaml:"upstreams"`
+	}
+	if err := root.Decode(&source); err != nil {
+		return nil, errors.New("invalid upstream credentials")
 	}
 	if err := expand(&root); err != nil {
 		return nil, err
@@ -237,6 +241,7 @@ func Load(path string) (*Config, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
+	c.rememberRefs(source.Upstreams)
 	return &c, nil
 }
 
@@ -366,41 +371,5 @@ func (c Config) Validate() error {
 			return fmt.Errorf("%s must be positive", v.field)
 		}
 	}
-	if len(c.Upstreams) == 0 {
-		return errors.New("upstreams must contain at least one provider")
-	}
-	seen := make(map[string]bool)
-	for i, u := range c.Upstreams {
-		if strings.TrimSpace(u.Name) == "" || seen[u.Name] {
-			return fmt.Errorf("upstreams[%d].name must be non-empty and unique", i)
-		}
-		seen[u.Name] = true
-		if err := u.validateOptions(); err != nil {
-			return fmt.Errorf("upstreams[%d]: %w", i, err)
-		}
-		if u.ProviderType != "openai" {
-			return fmt.Errorf("upstreams[%d].provider_type must be openai", i)
-		}
-		base, err := url.Parse(u.BaseURL)
-		if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" ||
-			base.User != nil || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" ||
-			strings.HasSuffix(base.Host, ":") || (base.Port() != "" && !validPort(base.Port())) {
-			return fmt.Errorf("upstreams[%d].base_url must be an HTTP(S) URL without credentials, query or fragment", i)
-		}
-		if u.Timeout <= 0 {
-			return fmt.Errorf("upstreams[%d].timeout must be positive", i)
-		}
-		if u.Weight <= 0 || u.Priority < 0 {
-			return fmt.Errorf("upstreams[%d] requires weight > 0 and priority >= 0", i)
-		}
-		if len(u.Models) == 0 {
-			return fmt.Errorf("upstreams[%d].models cannot be empty", i)
-		}
-		for _, model := range u.Models {
-			if model == "" || strings.TrimSpace(model) != model {
-				return fmt.Errorf("upstreams[%d].models contains invalid name", i)
-			}
-		}
-	}
-	return nil
+	return upstream.Validate(c.Upstreams)
 }
