@@ -49,6 +49,8 @@ func RequestIDMiddleware(next http.Handler) http.Handler {
 
 // Metrics belongs to a single request handler and is read when that handler returns.
 type Metrics struct {
+	StreamOutputBytes      int64
+	UsageEstimated         bool
 	TenantID               string
 	CostMicros             int64
 	Status                 int
@@ -118,7 +120,7 @@ func (reg *Registry) AccessLog(log *slog.Logger, next http.Handler) http.Handler
 			"request_id", RequestID(r.Context()), "method", r.Method, "path", r.URL.Path,
 			"status", rec.status, "stream", m.Stream, "model", m.Model, "upstream", m.Upstream,
 			"attempts", m.Attempts, "cache_status", m.CacheStatus,
-			"tenant_id", m.TenantID, "cost_micros", m.CostMicros,
+			"usage_estimated", m.UsageEstimated, "tenant_id", m.TenantID, "cost_micros", m.CostMicros,
 			"ttft_ms", float64(m.TTFT)/float64(time.Millisecond), "total_ms", float64(elapsed)/float64(time.Millisecond),
 			"prompt_tokens", m.Usage.PromptTokens, "completion_tokens", m.Usage.CompletionTokens,
 			"total_tokens", m.Usage.TotalTokens, "error", m.Error)

@@ -4,6 +4,9 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"net"
@@ -68,6 +71,23 @@ func Validate(ctx context.Context, raw string, local bool) error {
 	return err
 }
 
+// Sign authenticates the exact body bytes sent with the Unix timestamp.
+func Sign(secret, timestamp string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp + "."))
+	mac.Write(body)
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+}
+
+func VerifySignature(secret, timestamp, signature string, body []byte, now time.Time, maxSkew time.Duration) bool {
+	ts, err := strconv.ParseInt(timestamp, 10, 64)
+	if secret == "" || err != nil || maxSkew < 0 {
+		return false
+	}
+	delta := now.Sub(time.Unix(ts, 0))
+	return delta >= -maxSkew && delta <= maxSkew && hmac.Equal([]byte(signature), []byte(Sign(secret, timestamp, body)))
+}
+
 // Deliver is called only by the winning terminal transition. No redirects,
 // environment proxies or second DNS lookup after selecting an allowed address.
 func Deliver(ctx context.Context, s batch.Store, b batch.Batch, c *config.Config) error {
@@ -102,6 +122,11 @@ func Deliver(ctx context.Context, s batch.Store, b batch.Batch, c *config.Config
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-FluxGate-Batch-ID", b.ID)
+		if secret := c.Batch.WebhookSecret; secret != "" {
+			ts := strconv.FormatInt(time.Now().Unix(), 10)
+			req.Header.Set("X-FluxGate-Timestamp", ts)
+			req.Header.Set("X-FluxGate-Signature", Sign(secret, ts, body))
+		}
 		resp, err := client.Do(req)
 		if err == nil {
 			resp.Body.Close()

@@ -25,10 +25,12 @@ const (
 var (
 	ErrNotFound = errors.New("batch or item not found")
 	ErrInvalid  = errors.New("invalid batch or transition")
+	ErrBacklog  = errors.New("batch backlog exceeded")
 	ErrStale    = errors.New("stale batch lease")
 )
 
 type Batch struct {
+	ActiveLimit    int       `json:"-"` // admission only; never persisted
 	ID             string    `json:"batch_id"`
 	IdempotencyKey string    `json:"-"`
 	TenantID       string    `json:"-"`
@@ -84,6 +86,7 @@ type Ref struct {
 }
 
 type Store interface {
+	CountActiveItems(ctx context.Context, tenantID string) (int64, error)
 	Create(context.Context, Batch, []Item) (Batch, error)
 	Get(ctx context.Context, id string) (Batch, error)
 	Results(ctx context.Context, id string) ([]Item, error)
@@ -110,7 +113,7 @@ func (s stateMachine) Create(ctx context.Context, in Batch, input []Item) (Batch
 	if len(input) == 0 || !queue.ValidPriority(in.Priority) || in.MaxRetries < 1 || in.MaxRetries > math.MaxInt32 {
 		return Batch{}, ErrInvalid
 	}
-	b := Batch{ID: in.ID, TenantID: in.TenantID, KeyID: in.KeyID, IdempotencyKey: in.IdempotencyKey, Priority: in.Priority,
+	b := Batch{ActiveLimit: in.ActiveLimit, ID: in.ID, TenantID: in.TenantID, KeyID: in.KeyID, IdempotencyKey: in.IdempotencyKey, Priority: in.Priority,
 		MaxRetries: in.MaxRetries, Total: len(input), Status: Queued, WebhookURL: in.WebhookURL, CreatedAt: time.Now().UTC()}
 	if b.ID == "" {
 		b.ID = rand.Text()

@@ -23,13 +23,14 @@ import (
 )
 
 type services struct {
-	redis   *redis.Client
-	store   ledger.Store
-	auth    *auth.Authenticator
-	limiter *ratelimit.Limiter
-	pricing ledger.Pricing
-	usage   *ledger.Flusher
-	log     *slog.Logger
+	reservationTTL time.Duration
+	redis          *redis.Client
+	store          ledger.Store
+	auth           *auth.Authenticator
+	limiter        *ratelimit.Limiter
+	pricing        ledger.Pricing
+	usage          *ledger.Flusher
+	log            *slog.Logger
 }
 
 func (s *Server) configure(c *config.Config, opts Options, log *slog.Logger) error {
@@ -37,10 +38,14 @@ func (s *Server) configure(c *config.Config, opts Options, log *slog.Logger) err
 		return nil
 	}
 	svc := &services{log: log, pricing: c.Pricing, store: opts.Store}
+	svc.reservationTTL = c.Ledger.ReservationTTL
+	for _, u := range c.Upstreams {
+		svc.reservationTTL = max(svc.reservationTTL, u.Timeout)
+	}
 	var client *control.Client
 	var err error
 	if c.Auth.Enabled && svc.store == nil {
-		client, err = control.NewClient(c.Control.Addr, c.Control.Timeout)
+		client, err = control.NewClientWithOptions(c.Control.Addr, c.Control.Timeout, c.Control)
 		if err != nil {
 			return err
 		}
@@ -49,7 +54,7 @@ func (s *Server) configure(c *config.Config, opts Options, log *slog.Logger) err
 	var scripts redis.Scripter
 	if c.Redis.Addr != "" {
 		timeout := c.Redis.Timeout
-		svc.redis = redis.NewClient(&redis.Options{Addr: c.Redis.Addr, MaxRetries: -1, DialerRetries: 1,
+		svc.redis = redis.NewClient(&redis.Options{Addr: c.Redis.Addr, Password: c.Redis.Password, MaxRetries: -1, DialerRetries: 1,
 			DialTimeout: timeout, ReadTimeout: timeout, WriteTimeout: timeout, PoolTimeout: timeout, ContextTimeoutEnabled: true})
 		scripts = svc.redis
 	}
@@ -129,15 +134,16 @@ func (s *Server) listModels(w http.ResponseWriter, r *http.Request) {
 // A charge belongs to one HTTP request. Only the shared loader's owner
 // reserves upstream funds. Every admitted caller emits its own usage event.
 type charge struct {
-	metrics   *observability.Registry
-	svc       *services
-	principal auth.Principal
-	id, model string
-	start     time.Time
-	estimate  int64
-	decision  ratelimit.Decision
-	reserved  bool
-	usage     adapter.Usage
+	promptTokensEst int64
+	metrics         *observability.Registry
+	svc             *services
+	principal       auth.Principal
+	id, model       string
+	start           time.Time
+	estimate        int64
+	decision        ratelimit.Decision
+	reserved        bool
+	usage           adapter.Usage
 }
 
 func (s *Server) begin(w http.ResponseWriter, r *http.Request, req *adapter.ChatRequest) (*charge, error) {
@@ -168,7 +174,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request, req *adapter.Chat
 		id = rand.Text()
 	}
 	w.Header().Set("X-FluxGate-Usage-ID", id)
-	return &charge{metrics: s.metrics, svc: svc, principal: p, id: id, model: req.Model, start: observability.RequestMetrics(r.Context()).StartedAt(), estimate: estimate, decision: d}, nil
+	return &charge{promptTokensEst: ledger.EstimatePromptTokens(req), metrics: s.metrics, svc: svc, principal: p, id: id, model: req.Model, start: observability.RequestMetrics(r.Context()).StartedAt(), estimate: estimate, decision: d}, nil
 }
 
 func (c *charge) reserve(ctx context.Context) error {
@@ -179,7 +185,7 @@ func (c *charge) reserve(ctx context.Context) error {
 		return err
 	}
 	// Cancellation after a committed reserve must not strand the debit.
-	res, err := c.svc.store.Reserve(context.WithoutCancel(ctx), c.id, c.principal.TenantID, c.principal.KeyID, c.model, c.estimate)
+	res, err := c.svc.store.ReserveWithTTL(context.WithoutCancel(ctx), c.id, c.principal.TenantID, c.principal.KeyID, c.model, c.estimate, c.svc.reservationTTL)
 	if errors.Is(err, ledger.ErrInsufficientQuota) {
 		return adapter.NewError(402, "payment_required", "insufficient_quota", "Insufficient balance")
 	}
@@ -210,6 +216,13 @@ func (c *charge) finish(parent context.Context, m *observability.Metrics) {
 		m.Usage = c.usage
 		prompt, completion := int64(max(0, c.usage.PromptTokens)), int64(max(0, c.usage.CompletionTokens))
 		actual = max(int64(c.usage.TotalTokens), prompt, completion, prompt+completion)
+		estimated := actual == 0 && m.Stream && m.StreamOutputBytes > 0
+		if estimated {
+			prompt, completion = c.promptTokensEst, ledger.EstimateCompletionTokens(m.StreamOutputBytes)
+			actual = prompt + completion
+			m.Usage = adapter.Usage{PromptTokens: int(prompt), CompletionTokens: int(completion), TotalTokens: int(actual)}
+			m.UsageEstimated = true
+		}
 		finalize := func(ctx context.Context) (int64, error) {
 			if actual == 0 {
 				_, err := c.svc.store.Refund(ctx, c.id, "no usage")
@@ -225,6 +238,9 @@ func (c *charge) finish(parent context.Context, m *observability.Metrics) {
 			}
 			if !res.Settled {
 				return 0, ledger.ErrConflict
+			}
+			if estimated {
+				c.metrics.EstimatedSettlements.Inc()
 			}
 			return c.estimate - res.RefundedMicros + res.ExtraChargedMicros, nil
 		}

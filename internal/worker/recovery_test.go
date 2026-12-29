@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
 	"github.com/fluxgate/fluxgate/internal/batch"
@@ -36,8 +37,8 @@ type cancelReserve struct {
 	cancel func()
 }
 
-func (s cancelReserve) Reserve(ctx context.Context, id, tenant, key, model string, estimate int64) (ledger.Result, error) {
-	result, err := s.Store.Reserve(ctx, id, tenant, key, model, estimate)
+func (s cancelReserve) ReserveWithTTL(ctx context.Context, id, tenant, key, model string, estimate int64, ttl time.Duration) (ledger.Result, error) {
+	result, err := s.Store.ReserveWithTTL(ctx, id, tenant, key, model, estimate, ttl)
 	s.cancel()
 	return result, err
 }

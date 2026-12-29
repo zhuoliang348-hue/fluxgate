@@ -17,21 +17,24 @@ import (
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/queue"
+	"github.com/fluxgate/fluxgate/internal/ratelimit"
 	"github.com/fluxgate/fluxgate/internal/router"
 	"github.com/fluxgate/fluxgate/internal/webhook"
 	"go.opentelemetry.io/otel/trace"
 )
 
 type Runner struct {
-	Metrics *observability.Registry
-	Tracing *observability.Tracing
-	ID      string
-	Config  *config.Config
-	Queue   *queue.Queue
-	Store   batch.Store
-	Router  *router.Router
-	Ledger  ledger.Store
-	Log     *slog.Logger
+	Limiter  *ratelimit.Limiter
+	policies policyCache
+	Metrics  *observability.Registry
+	Tracing  *observability.Tracing
+	ID       string
+	Config   *config.Config
+	Queue    *queue.Queue
+	Store    batch.Store
+	Router   *router.Router
+	Ledger   ledger.Store
+	Log      *slog.Logger
 }
 
 func (r *Runner) report(err error) {
@@ -180,7 +183,18 @@ func (r *Runner) execute(ctx context.Context, t queue.Task, l queue.Lease) (exec
 	}
 	task, stop := r.heartbeat(ctx, l)
 	defer stop()
-	result, providerErr := r.call(task, b, i)
+	var limits admission
+	result, providerErr := r.call(task, b, i, &limits)
+	if d := limits.denied; d != nil {
+		stop()
+		delay := time.Duration(min(d.RetryAfterMS, int64(time.Hour/time.Millisecond))) * time.Millisecond
+		delay += queue.Backoff(1, r.Config.Worker.BackoffBase, min(r.Config.Worker.BackoffMax, time.Second))
+		state, err := r.Queue.Defer(ctx, l, "rate_limited:"+d.Reason, delay)
+		if err == nil && state == queue.Deferred && r.Metrics != nil {
+			r.Metrics.RateLimitDeferrals.Inc()
+		}
+		return err
+	}
 	if task.Err() != nil {
 		return task.Err()
 	}
@@ -226,19 +240,33 @@ func (r *Runner) ackTerminal(ctx context.Context, b batch.Batch, i batch.Item, l
 	return err
 }
 
-func (r *Runner) call(ctx context.Context, b batch.Batch, i batch.Item) (batch.Result, *adapter.ProviderError) {
+func (r *Runner) call(ctx context.Context, b batch.Batch, i batch.Item, limits *admission) (batch.Result, *adapter.ProviderError) {
 	var req adapter.ChatRequest
 	if err := json.Unmarshal(i.Request, &req); err != nil || req.Stream {
 		return batch.Result{}, adapter.NewError(400, "invalid_request_error", "invalid_request", "Invalid stored request")
 	}
-	if b.KeyID != "" {
-		if err := r.reserve(ctx, b, i, &req); err != nil {
-			return batch.Result{}, err
-		}
+	if err := limits.begin(ctx, r, b, &req); err != nil {
+		return batch.Result{}, err
 	}
+	defer limits.finish(context.WithoutCancel(ctx), r)
 	req.Headers = make(http.Header)
 	req.Headers.Set("X-Request-ID", i.RequestID)
-	meta, resp, err := r.Router.Complete(ctx, &req)
+	meta, resp, err := r.Router.CompleteWithAdmission(ctx, &req, func(up *router.Upstream) error {
+		if err := limits.upstream(ctx, r, up.Config); err != nil {
+			return err
+		}
+		if b.KeyID != "" && !limits.reserved {
+			if err := r.reserve(ctx, b, i, &req); err != nil {
+				return err
+			}
+			limits.reserved = true
+		}
+		return nil
+	})
+	if resp != nil && resp.Usage != nil {
+		u := resp.Usage
+		limits.actual = int64(max(0, u.TotalTokens, u.PromptTokens+u.CompletionTokens))
+	}
 	result := batch.Result{Upstream: meta.Upstream}
 	if err != nil {
 		return result, adapter.AsProviderError(err)

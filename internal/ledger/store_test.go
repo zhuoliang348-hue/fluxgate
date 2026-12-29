@@ -194,7 +194,7 @@ func TestFlusher(t *testing.T) {
 func TestFlusherFailedDrain(t *testing.T) {
 	defer goleak.VerifyNone(t)
 	hold := make(chan struct{})
-	cfg := FlushConfig{1, 1, time.Hour}
+	cfg := FlushConfig{QueueSize: 1, BatchSize: 1, FlushInterval: time.Hour}
 	f := NewFlusher(sinkFunc(func(context.Context, []*UsageEvent) (int64, error) { <-hold; return 0, ErrInvalid }), cfg)
 	for range 2 {
 		if err := f.Enqueue(t.Context(), &UsageEvent{}); err != nil {

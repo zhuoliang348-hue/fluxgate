@@ -23,8 +23,12 @@ jobs:
         run: |
           ulimit -n 16384
           go test -race -count=1 -cover ./... | tee coverage.log
-          awk '/\/internal\/observability[[:space:]]/ && $1 == "ok" { found=1; if ($(NF-2)+0 < 85) exit 1 } END { if (!found) exit 1 }' coverage.log
+          awk '$1 == "ok" && $2 ~ /\/(internal\/|cmd\/worker$)/ {
+            seen++
+            if ($(NF-2)+0 < 85) {print "Coverage below 85%:", $2; failed=1}
+          } END { if (!seen || failed) exit 1 }' coverage.log
         shell: bash
+      - run: go test -tags=live -c -o "$RUNNER_TEMP/live.test" ./tests/live
       - run: docker compose -f deploy/docker-compose.full.yml config -q
   integration:
     runs-on: ubuntu-latest
@@ -54,4 +58,4 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go test -race -count=1 -v -run '^(TestM3Docker.*|TestM4DockerChaos|TestM5.*)$' ./tests/integration
+      - run: go test -race -count=1 -v -run '^(TestM3Docker.*|TestM4DockerChaos|TestM5.*|TestM6.*)$' ./tests/integration ./internal/... ./cmd/worker

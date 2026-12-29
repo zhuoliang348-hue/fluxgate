@@ -164,18 +164,21 @@ func publish(w http.ResponseWriter, m *observability.Metrics, result cache.Resul
 	h.Set("X-FluxGate-Cache", m.CacheStatus)
 	h.Set("X-FluxGate-Attempts", strconv.Itoa(m.Attempts))
 	h.Set("X-FluxGate-Upstream", m.Upstream)
+	if result.UpstreamModel != "" {
+		h.Set("X-FluxGate-Upstream-Model", result.UpstreamModel)
+	}
 }
 
 func (s *Server) complete(ctx context.Context, req *adapter.ChatRequest) (cache.Result, *adapter.ChatResponse, error) {
 	meta, resp, err := s.router.Complete(ctx, req)
-	return cache.Result{Upstream: meta.Upstream, Attempts: meta.Attempts}, resp, err
+	return cache.Result{Upstream: meta.Upstream, UpstreamModel: meta.UpstreamModel, Attempts: meta.Attempts}, resp, err
 }
 
 func (s *Server) attempts(ctx context.Context, req *adapter.ChatRequest, call func(*router.Lease, cache.Result) error) (cache.Result, error) {
 	meta, err := s.router.Attempts(ctx, s.maxAttempts, req, func(l *router.Lease, info router.AttemptInfo) error {
-		return call(l, cache.Result{Upstream: info.Upstream, Attempts: info.Attempts})
+		return call(l, cache.Result{Upstream: info.Upstream, UpstreamModel: info.UpstreamModel, Attempts: info.Attempts})
 	})
-	return cache.Result{Upstream: meta.Upstream, Attempts: meta.Attempts}, err
+	return cache.Result{Upstream: meta.Upstream, UpstreamModel: meta.UpstreamModel, Attempts: meta.Attempts}, err
 }
 
 func (s *Server) forwardStream(w http.ResponseWriter, r *http.Request, lease *router.Lease, req *adapter.ChatRequest, meta cache.Result) (resultErr error) {
@@ -213,13 +216,14 @@ func (s *Server) forwardStream(w http.ResponseWriter, r *http.Request, lease *ro
 	outcome := circuitbreaker.OutcomeCanceled
 	defer func() { lease.Finish(outcome, ttft) }()
 	for {
-		if chunk.Usage != nil {
-			m.Usage = *chunk.Usage
+		if u := chunk.Usage; u != nil && max(u.PromptTokens, u.CompletionTokens, u.TotalTokens) > 0 {
+			m.Usage = *u
 		}
 		if s.writeEvent(w, chunk) != nil {
 			m.Error = "write_failed"
 			return nil
 		}
+		m.StreamOutputBytes += streamOutputBytes(chunk)
 		chunk, err = stream.Recv(ctx)
 		switch {
 		case ctx.Err() != nil || errors.Is(err, context.Canceled):
@@ -241,6 +245,34 @@ func (s *Server) forwardStream(w http.ResponseWriter, r *http.Request, lease *ro
 			return nil
 		}
 	}
+}
+
+// Count decoded UTF-8 output, excluding role, ids, indices and finish frames.
+func streamOutputBytes(chunk *adapter.StreamChunk) int64 {
+	var n int64
+	for _, raw := range chunk.Choices {
+		var choice struct {
+			Delta struct {
+				Content   string `json:"content"`
+				Reasoning string `json:"reasoning_content"`
+				ToolCalls []struct {
+					Function struct {
+						Name      string `json:"name"`
+						Arguments string `json:"arguments"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"delta"`
+		}
+		if json.Unmarshal(raw, &choice) != nil {
+			continue
+		}
+		d := choice.Delta
+		n += int64(len(d.Content) + len(d.Reasoning))
+		for _, t := range d.ToolCalls {
+			n += int64(len(t.Function.Name) + len(t.Function.Arguments))
+		}
+	}
+	return n
 }
 
 var eventBuffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}

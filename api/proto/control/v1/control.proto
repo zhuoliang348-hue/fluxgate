@@ -5,6 +5,8 @@ option go_package = "github.com/fluxgate/fluxgate/api/proto/control/v1;controlv1
 
 service ControlService {
   rpc ValidateAPIKey(ValidateAPIKeyRequest) returns (ValidateAPIKeyResponse);
+  rpc GetKeyPolicy(GetKeyPolicyRequest) returns (GetKeyPolicyResponse);
+  rpc ExpireReservations(ExpireReservationsRequest) returns (ExpireReservationsResponse);
   rpc ReserveQuota(ReserveQuotaRequest) returns (ReserveQuotaResponse);
   rpc SettleQuota(SettleQuotaRequest) returns (SettleQuotaResponse);
   rpc RefundQuota(RefundQuotaRequest) returns (RefundQuotaResponse);
@@ -23,12 +25,28 @@ message ValidateAPIKeyResponse {
   int64 balance_micros = 7;
   repeated string allowed_models = 8;
 }
+message GetKeyPolicyRequest { string key_id = 1; }
+message GetKeyPolicyResponse {
+  bool found = 1;
+  bool revoked = 2;
+  string tenant_id = 3;
+  string key_id = 4;
+  int64 rpm_limit = 5;
+  int64 tpm_limit = 6;
+  repeated string allowed_models = 7;
+}
+message ExpireReservationsRequest {
+  int64 before_unix_ms = 1;
+  int64 limit = 2;
+}
+message ExpireReservationsResponse { int64 expired = 1; }
 message ReserveQuotaRequest {
   string request_id = 1;
   string tenant_id = 2;
   string key_id = 3;
   string model = 4;
   int64 estimated_micros = 5;
+  int64 ttl_ms = 6;
 }
 message ReserveQuotaResponse {
   bool reserved = 1;

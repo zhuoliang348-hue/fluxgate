@@ -62,10 +62,11 @@ func directive(h http.Header, name, want string) bool {
 
 // Only Data is persisted. Metadata is shared for observability during a miss.
 type Result struct {
-	Data     []byte
-	Upstream string
-	Attempts int
-	Hit      bool
+	UpstreamModel string
+	Data          []byte
+	Upstream      string
+	Attempts      int
+	Hit           bool
 }
 
 type Loader func(context.Context) (Result, error)

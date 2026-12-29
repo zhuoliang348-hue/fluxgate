@@ -16,6 +16,7 @@ import (
 	"github.com/fluxgate/fluxgate/internal/control"
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"github.com/fluxgate/fluxgate/internal/queue"
+	"github.com/fluxgate/fluxgate/internal/ratelimit"
 	"github.com/fluxgate/fluxgate/internal/router"
 	"github.com/fluxgate/fluxgate/internal/worker"
 	"github.com/fluxgate/fluxgate/migrations"
@@ -81,7 +82,11 @@ func run(ctx context.Context, args []string) error {
 	if err = migrations.Migrate(ctx, db); err != nil {
 		return err
 	}
-	client := redis.NewClient(&redis.Options{Addr: c.Redis.Addr, MaxRetries: -1, ContextTimeoutEnabled: true,
+	return serve(ctx, c, batch.NewPGStore(db), *id, *metricsAddr)
+}
+
+func serve(ctx context.Context, c *config.Config, store batch.Store, id, metricsAddr string) error {
+	client := redis.NewClient(&redis.Options{Addr: c.Redis.Addr, Password: c.Redis.Password, MaxRetries: -1, ContextTimeoutEnabled: true,
 		DialTimeout: c.Redis.Timeout, ReadTimeout: c.Redis.Timeout, WriteTimeout: c.Redis.Timeout, PoolTimeout: c.Redis.Timeout})
 	defer client.Close()
 	if err := client.Ping(ctx).Err(); err != nil {
@@ -101,24 +106,24 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	defer profile.Shutdown(context.Background())
-	runner := worker.Runner{Tracing: tracing, ID: *id, Config: c, Queue: queue.New(client, queue.Options{}), Store: batch.NewPGStore(db),
+	runner := worker.Runner{Limiter: ratelimit.New(client, c.RateLimit.DegradeMode, c.Redis.Timeout, nil), Tracing: tracing, ID: id, Config: c, Queue: queue.New(client, queue.Options{}), Store: store,
 		Router: routes, Log: observability.NewLogger(os.Stdout, c.Logging)}
 	if c.Auth.Enabled {
-		conn, err := control.NewClient(c.Control.Addr, c.Control.Timeout)
+		conn, err := control.NewClientWithOptions(c.Control.Addr, c.Control.Timeout, c.Control)
 		if err != nil {
 			return err
 		}
 		defer conn.Close()
 		runner.Ledger = conn
 	}
-	if *metricsAddr != "" {
+	if metricsAddr != "" {
 		runner.Metrics = observability.NewRegistry(routes.Models(), routes.Breakers(), runner.Queue)
-		admin, err := observability.StartMetrics(*metricsAddr, runner.Metrics)
+		admin, err := observability.StartProtectedMetrics(metricsAddr, runner.Metrics, c.Server.MetricsToken, c.Server.MaxHeaderBytes)
 		if err != nil {
 			return err
 		}
 		defer admin.Shutdown(context.Background())
 	}
-	runner.Log.Info("worker started", "worker_id", *id, "concurrency", w.Concurrency, "lease_ttl", w.LeaseTTL)
+	runner.Log.Info("worker started", "worker_id", id, "concurrency", c.Worker.Concurrency, "lease_ttl", c.Worker.LeaseTTL)
 	return runner.Run(ctx)
 }

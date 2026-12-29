@@ -20,7 +20,7 @@ func (r *Runner) reserve(ctx context.Context, b batch.Batch, i batch.Item, req *
 	if err != nil {
 		return adapter.NewError(400, "invalid_request_error", "invalid_max_tokens", "Invalid max_tokens")
 	}
-	res, err := r.Ledger.Reserve(ctx, i.RequestID, b.TenantID, b.KeyID, i.Model, estimate)
+	res, err := r.Ledger.ReserveWithTTL(ctx, i.RequestID, b.TenantID, b.KeyID, i.Model, estimate, r.Config.Ledger.BatchReservationTTL)
 	if errors.Is(err, ledger.ErrInsufficientQuota) {
 		return adapter.NewError(402, "payment_required", "insufficient_quota", "Insufficient balance")
 	}

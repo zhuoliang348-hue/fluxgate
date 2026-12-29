@@ -7,6 +7,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ \
     ./cmd/gateway ./cmd/control ./cmd/worker ./cmd/mockllm
 
 FROM alpine:3.23
+RUN apk add --no-cache ca-certificates
 RUN addgroup -S -g 10001 fluxgate && adduser -S -D -H -u 10001 -G fluxgate fluxgate
 COPY --from=build /out/ /usr/local/bin/
 WORKDIR /app

@@ -33,12 +33,14 @@ var (
 	renew      = script("renew")
 	ack        = script("ack")
 	nack       = script("nack")
+	deferTask  = script("defer")
 	reclaim    = script("reclaim")
 	ErrInvalid = errors.New("invalid queue arguments")
 )
 
 const (
 	DefaultPrefix = "fluxgate:q:"
+	Deferred      = "deferred"
 	Retry         = "retry"
 	Dead          = "dead"
 	Fenced        = "fenced"
@@ -174,6 +176,11 @@ func (q *Queue) Renew(ctx context.Context, l Lease, ttl time.Duration) (bool, er
 func (q *Queue) Ack(ctx context.Context, l Lease) (bool, error) {
 	n, err := q.run(ctx, ack, nil, l.TaskID, l.WorkerID, l.Token, q.retention.Milliseconds()).Int()
 	return n == 1, err
+}
+
+// Defer relinquishes a fenced lease without spending a retry.
+func (q *Queue) Defer(ctx context.Context, l Lease, reason string, delay time.Duration) (string, error) {
+	return q.run(ctx, deferTask, nil, l.TaskID, l.WorkerID, l.Token, reason, delayMS(delay)).Text()
 }
 
 func (q *Queue) Nack(ctx context.Context, l Lease, message string, retryable bool, delay time.Duration) (string, error) {

@@ -2,11 +2,13 @@
 package ledger
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
 	"google.golang.org/protobuf/proto"
@@ -40,6 +42,9 @@ type Sink interface {
 
 type Store interface {
 	Sink
+	ReserveWithTTL(ctx context.Context, id, tenant, key, model string, estimate int64, ttl time.Duration) (Result, error)
+	GetKeyPolicy(ctx context.Context, keyID string) (Key, error)
+	ExpireReservations(ctx context.Context, before time.Time, limit int) (int64, error)
 	ValidateAPIKey(ctx context.Context, hash string) (Key, error)
 	Reserve(ctx context.Context, id, tenant, key, model string, estimate int64) (Result, error)
 	Settle(ctx context.Context, id string, actual, prompt, completion int64) (Result, error)
@@ -74,6 +79,7 @@ const (
 )
 
 type reservation struct {
+	ExpiresAt                  time.Time
 	Tenant, Key, Model         string
 	Estimate                   int64
 	State                      string
@@ -124,6 +130,7 @@ func (r *reservation) finish(b *Balance, state string, actual, prompt, completio
 }
 
 type MemStore struct {
+	now     func() time.Time
 	mu      sync.Mutex
 	tenants map[string]*Balance
 	keys    map[string]Key
@@ -133,7 +140,11 @@ type MemStore struct {
 }
 
 func NewMemStore() *MemStore {
-	return &MemStore{tenants: make(map[string]*Balance), keys: make(map[string]Key), ids: make(map[string]string), records: make(map[string]*reservation), events: make(map[string]*UsageEvent)}
+	return NewMemStoreWithClock(time.Now)
+}
+
+func NewMemStoreWithClock(now func() time.Time) *MemStore {
+	return &MemStore{now: now, tenants: make(map[string]*Balance), keys: make(map[string]Key), ids: make(map[string]string), records: make(map[string]*reservation), events: make(map[string]*UsageEvent)}
 }
 
 func (s *MemStore) SeedKey(ctx context.Context, hash string, k Key) error {
@@ -171,6 +182,44 @@ func (s *MemStore) ValidateAPIKey(ctx context.Context, hash string) (Key, error)
 	return k, ctx.Err()
 }
 
+func (s *MemStore) GetKeyPolicy(ctx context.Context, keyID string) (Key, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k, ok := s.keys[s.ids[keyID]]
+	if !ok {
+		return Key{}, ErrNotFound
+	}
+	k.AllowedModels = slices.Clone(k.AllowedModels)
+	k.BalanceMicros = 0
+	return k, ctx.Err()
+}
+
+func (s *MemStore) ExpireReservations(ctx context.Context, before time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return 0, ErrInvalid
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	var ids []string
+	for id, r := range s.records {
+		if r.State == reserved && !r.ExpiresAt.After(before) {
+			ids = append(ids, id)
+		}
+	}
+	slices.SortFunc(ids, func(a, b string) int {
+		return cmp.Or(s.records[a].ExpiresAt.Compare(s.records[b].ExpiresAt), strings.Compare(a, b))
+	})
+	ids = ids[:min(limit, len(ids))]
+	for _, id := range ids {
+		r := s.records[id]
+		r.finish(s.tenants[r.Tenant], refunded, 0, 0, 0, "reservation_expired")
+	}
+	return int64(len(ids)), nil
+}
+
 func (s *MemStore) GetTenantBalance(ctx context.Context, tenant string) (Balance, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -182,6 +231,13 @@ func (s *MemStore) GetTenantBalance(ctx context.Context, tenant string) (Balance
 }
 
 func (s *MemStore) Reserve(ctx context.Context, id, tenant, key, model string, estimate int64) (Result, error) {
+	return s.ReserveWithTTL(ctx, id, tenant, key, model, estimate, DefaultReservationTTL)
+}
+
+func (s *MemStore) ReserveWithTTL(ctx context.Context, id, tenant, key, model string, estimate int64, ttl time.Duration) (Result, error) {
+	if ttl <= 0 {
+		ttl = DefaultReservationTTL
+	}
 	if id == "" || model == "" || estimate < 0 {
 		return Result{}, ErrInvalid
 	}
@@ -197,7 +253,7 @@ func (s *MemStore) Reserve(ctx context.Context, id, tenant, key, model string, e
 	if r := s.records[id]; r != nil {
 		return r.duplicate(tenant, key, model, estimate)
 	}
-	r := &reservation{Tenant: tenant, Key: key, Model: model, Estimate: estimate}
+	r := &reservation{ExpiresAt: s.now().Add(ttl), Tenant: tenant, Key: key, Model: model, Estimate: estimate}
 	if err := r.reserve(b); err != nil {
 		return Result{RemainingBalanceMicros: b.BalanceMicros}, err
 	}

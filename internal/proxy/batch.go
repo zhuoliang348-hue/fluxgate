@@ -125,8 +125,28 @@ func (s *Server) submitBatch(w http.ResponseWriter, r *http.Request) {
 		invalid("invalid_webhook_url")
 		return
 	}
-	b, err := s.batches.Create(ctx, batch.Batch{TenantID: p.TenantID, KeyID: p.KeyID, IdempotencyKey: key,
+	rejectBacklog := func() {
+		fail(w, r, adapter.NewError(429, "rate_limit_error", "batch_backlog_exceeded", "Tenant batch backlog exceeded"))
+	}
+	// Replays must remain possible when the tenant is at capacity. The
+	// store decides those atomically with idempotency and its final recheck.
+	if cfg.MaxActiveItemsPerTenant > 0 && key == "" {
+		active, err := s.batches.CountActiveItems(ctx, p.TenantID)
+		if err != nil {
+			fail(w, r, unavailable())
+			return
+		}
+		if active+int64(len(items)) > int64(cfg.MaxActiveItemsPerTenant) {
+			rejectBacklog()
+			return
+		}
+	}
+	b, err := s.batches.Create(ctx, batch.Batch{ActiveLimit: cfg.MaxActiveItemsPerTenant, TenantID: p.TenantID, KeyID: p.KeyID, IdempotencyKey: key,
 		Priority: in.Priority, MaxRetries: retries, WebhookURL: in.WebhookURL}, items)
+	if errors.Is(err, batch.ErrBacklog) {
+		rejectBacklog()
+		return
+	}
 	if err != nil {
 		fail(w, r, unavailable())
 		return

@@ -323,7 +323,9 @@ func TestM3RefundAndCancellation(t *testing.T) {
 	cancel()
 	resp.Body.Close()
 	mustM3(t, f.gateway.Shutdown(t.Context()))
-	p.balance(t, "refund", ledger.Balance{BalanceMicros: 500, UsageEventCount: 4})
+	// The first three failures delivered nothing. Cancellation followed a
+	// flushed "hello" frame, so only that request incurs an estimated charge.
+	p.balance(t, "refund", ledger.Balance{BalanceMicros: 492, TotalSettledMicros: 8, UsageEventCount: 4})
 }
 
 func TestM3CanceledSharedOwner(t *testing.T) {

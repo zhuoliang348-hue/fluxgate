@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/fluxgate/fluxgate/migrations"
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 )
 
 type pool interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
 	Begin(context.Context) (pgx.Tx, error)
 	QueryRow(context.Context, string, ...any) pgx.Row
 	SendBatch(context.Context, *pgx.Batch) pgx.BatchResults
@@ -65,6 +67,41 @@ func (s *PGStore) ValidateAPIKey(ctx context.Context, hash string) (Key, error) 
 	return k, dbError(err)
 }
 
+func (s *PGStore) GetKeyPolicy(ctx context.Context, keyID string) (Key, error) {
+	var k Key
+	err := s.db.QueryRow(ctx, `SELECT tenant_id,key_id,revoked,rpm_limit,tpm_limit,allowed_models FROM api_keys WHERE key_id=$1`, keyID).
+		Scan(&k.TenantID, &k.KeyID, &k.Revoked, &k.RPMLimit, &k.TPMLimit, &k.AllowedModels)
+	return k, dbError(err)
+}
+
+// Close the unlocked scan before refunding. Each transaction locks just one
+// receipt and then its tenant, and rechecks the state under the receipt lock.
+func (s *PGStore) ExpireReservations(ctx context.Context, before time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return 0, ErrInvalid
+	}
+	rows, err := s.db.Query(ctx, `SELECT request_id FROM ledger_reservations
+ WHERE state = 'RESERVED' AND expires_at <= $1 ORDER BY expires_at LIMIT $2`, before, limit)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	for _, id := range ids {
+		r, err := s.Refund(ctx, id, "reservation_expired")
+		if err != nil {
+			return count, err
+		}
+		if r.Refunded && !r.AlreadyExists {
+			count++
+		}
+	}
+	return count, nil
+}
+
 func (s *PGStore) GetTenantBalance(ctx context.Context, tenant string) (Balance, error) {
 	var b Balance
 	err := s.db.QueryRow(ctx, `SELECT balance_micros,reserved_micros,total_settled_micros,
@@ -97,6 +134,13 @@ func readReceipt(row pgx.Row) (reservation, error) {
 }
 
 func (s *PGStore) Reserve(ctx context.Context, id, tenant, key, model string, estimate int64) (Result, error) {
+	return s.ReserveWithTTL(ctx, id, tenant, key, model, estimate, DefaultReservationTTL)
+}
+
+func (s *PGStore) ReserveWithTTL(ctx context.Context, id, tenant, key, model string, estimate int64, ttl time.Duration) (Result, error) {
+	if ttl <= 0 {
+		ttl = DefaultReservationTTL
+	}
 	if id == "" || model == "" || estimate < 0 {
 		return Result{}, ErrInvalid
 	}
@@ -121,8 +165,8 @@ func (s *PGStore) Reserve(ctx context.Context, id, tenant, key, model string, es
 			out.RemainingBalanceMicros = b.BalanceMicros
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO ledger_reservations(request_id,tenant_id,key_id,model,estimated_micros,state,remaining_balance_micros)
-   VALUES($1,$2,$3,$4,$5,'RESERVED',$6)`, id, tenant, key, model, estimate, b.BalanceMicros)
+		_, err = tx.Exec(ctx, `INSERT INTO ledger_reservations(request_id,tenant_id,key_id,model,estimated_micros,state,remaining_balance_micros,expires_at)
+   VALUES($1,$2,$3,$4,$5,'RESERVED',$6,clock_timestamp()+$7::bigint * interval '1 millisecond')`, id, tenant, key, model, estimate, b.BalanceMicros, 1+(ttl-1).Milliseconds())
 		if err != nil {
 			return err
 		}
@@ -150,7 +194,8 @@ func (s *PGStore) finish(ctx context.Context, id, state string, actual, prompt, 
 		if err != nil {
 			return err
 		}
-		if r.State == reserved {
+		replay := r.State != reserved
+		if !replay {
 			b, err := lockBalance(ctx, tx, r.Tenant, r.Key)
 			if err != nil {
 				return err
@@ -167,6 +212,9 @@ func (s *PGStore) finish(ctx context.Context, id, state string, actual, prompt, 
 			}
 		}
 		out = r.terminal(state)
+		// A repeated refund returns its original amount. Distinguish a replay
+		// so concurrent reapers count the transition only once.
+		out.AlreadyExists = replay && out.Refunded
 		return nil
 	})
 	return out, dbError(err)

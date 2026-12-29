@@ -1,0 +1,40 @@
+# Both credentials are required to load this two-provider configuration.
+# Bind locally. Enable gateway authentication and set your prices before sharing.
+server:
+  listen_addr: "127.0.0.1:8080"
+  read_header_timeout: 5s
+  idle_timeout: 90s
+  shutdown_drain_timeout: 30s
+  max_header_bytes: 65536
+  metrics_listen_addr: "127.0.0.1:9100"
+logging: {level: info, format: json}
+transport:
+  max_idle_conns: 128
+  max_idle_conns_per_host: 32
+  idle_conn_timeout: 90s
+  response_header_timeout: 90s
+  dial_timeout: 10s
+proxy: {allow_mock_headers: false}
+cache: {enabled: false}
+routing: {strategy: ewma, max_attempts: 2}
+upstreams:
+  - name: deepseek
+    provider_type: openai
+    base_url: https://api.deepseek.com/v1
+    api_key: "${DEEPSEEK_API_KEY}"
+    models: [chat-default, deepseek-reasoner]
+    # The reasoner alias uses the current API. Send thinking.type=enabled.
+    model_map: {chat-default: deepseek-flash, deepseek-reasoner: deepseek-flash}
+    extra_headers: {User-Agent: FluxGate}
+    priority: 0
+    weight: 1
+    timeout: 3m
+  - name: dashscope
+    provider_type: openai
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    api_key: "${DASHSCOPE_API_KEY}"
+    models: [chat-default, qwen-plus]
+    model_map: {chat-default: qwen-plus}
+    priority: 1
+    weight: 1
+    timeout: 3m

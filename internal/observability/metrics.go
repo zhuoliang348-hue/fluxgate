@@ -16,10 +16,11 @@ import (
 
 // Registry owns all series for one server. No default collectors or polling loops.
 type Registry struct {
-	reg                                       *prometheus.Registry
-	requests, tokens, rejections, cache, cost *prometheus.CounterVec
-	duration, ttft                            *prometheus.HistogramVec
-	models                                    map[string]bool
+	ExpiredReservations, EstimatedSettlements, RateLimitDeferrals prometheus.Counter
+	reg                                                           *prometheus.Registry
+	requests, tokens, rejections, cache, cost                     *prometheus.CounterVec
+	duration, ttft                                                *prometheus.HistogramVec
+	models                                                        map[string]bool
 }
 
 func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q *queue.Queue) *Registry {
@@ -35,13 +36,16 @@ func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q
 		return v
 	}
 	m := &Registry{reg: reg, models: make(map[string]bool),
-		requests:   counter("http_requests_total", "Completed gateway requests.", "method", "path", "status", "model", "upstream", "cache_status"),
-		duration:   histogram("http_request_duration_seconds", "End-to-end HTTP handler duration.", "path", "stream"),
-		ttft:       histogram("llm_ttft_seconds", "Time to first decoded streaming chunk.", "model", "upstream"),
-		tokens:     counter("llm_tokens_total", "Provider tokens, excluding cache hits and shared waiters.", "model", "upstream", "kind"),
-		rejections: counter("ratelimit_rejections_total", "Requests denied by the limiter.", "reason"),
-		cache:      counter("cache_events_total", "Chat cache decisions.", "outcome"),
-		cost:       counter("billing_cost_micros_total", "Confirmed charges in micros.", "model"),
+		ExpiredReservations:  counter("billing_expired_reservations_total", "Expired reservations refunded.").WithLabelValues(),
+		EstimatedSettlements: counter("billing_estimated_settlements_total", "Stream settlements using estimated usage.").WithLabelValues(),
+		RateLimitDeferrals:   counter("worker_ratelimit_deferrals_total", "Batch leases deferred by rate limits.").WithLabelValues(),
+		requests:             counter("http_requests_total", "Completed gateway requests.", "method", "path", "status", "model", "upstream", "cache_status"),
+		duration:             histogram("http_request_duration_seconds", "End-to-end HTTP handler duration.", "path", "stream"),
+		ttft:                 histogram("llm_ttft_seconds", "Time to first decoded streaming chunk.", "model", "upstream"),
+		tokens:               counter("llm_tokens_total", "Provider tokens, excluding cache hits and shared waiters.", "model", "upstream", "kind"),
+		rejections:           counter("ratelimit_rejections_total", "Requests denied by the limiter.", "reason"),
+		cache:                counter("cache_events_total", "Chat cache decisions.", "outcome"),
+		cost:                 counter("billing_cost_micros_total", "Confirmed charges in micros.", "model"),
 	}
 	for _, name := range models {
 		m.models[name] = true

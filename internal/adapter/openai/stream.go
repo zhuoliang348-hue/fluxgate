@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -92,10 +93,21 @@ func (s *streamReader) Recv(ctx context.Context) (chunk *adapter.StreamChunk, er
 		if bytes.Equal(data, []byte("[DONE]")) {
 			return nil, io.EOF
 		}
-		if err := json.Unmarshal(data, &chunk); err != nil || chunk == nil || (chunk.Choices == nil && chunk.Usage == nil) {
-			return nil, adapter.NewError(502, "server_error", "invalid_chunk", "Invalid upstream SSE chunk")
+		if err := json.Unmarshal(data, &chunk); err == nil && chunk != nil {
+			if len(chunk.Extra) > 0 {
+				var envelope struct {
+					Error jsontext.Value `json:"error"`
+				}
+				if json.Unmarshal(chunk.Extra, &envelope) == nil && envelope.Error.Kind() == '{' {
+					return nil, decodeError(502, bytes.NewReader(data))
+				}
+			}
+			if chunk.Choices != nil || chunk.Usage != nil {
+				return chunk, nil
+			}
 		}
-		return chunk, nil
+
+		return nil, adapter.NewError(502, "server_error", "invalid_chunk", "Invalid upstream SSE chunk")
 	}
 }
 

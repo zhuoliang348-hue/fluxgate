@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ControlService_ValidateAPIKey_FullMethodName   = "/fluxgate.control.v1.ControlService/ValidateAPIKey"
-	ControlService_ReserveQuota_FullMethodName     = "/fluxgate.control.v1.ControlService/ReserveQuota"
-	ControlService_SettleQuota_FullMethodName      = "/fluxgate.control.v1.ControlService/SettleQuota"
-	ControlService_RefundQuota_FullMethodName      = "/fluxgate.control.v1.ControlService/RefundQuota"
-	ControlService_IngestUsageBatch_FullMethodName = "/fluxgate.control.v1.ControlService/IngestUsageBatch"
-	ControlService_GetTenantBalance_FullMethodName = "/fluxgate.control.v1.ControlService/GetTenantBalance"
+	ControlService_ValidateAPIKey_FullMethodName     = "/fluxgate.control.v1.ControlService/ValidateAPIKey"
+	ControlService_GetKeyPolicy_FullMethodName       = "/fluxgate.control.v1.ControlService/GetKeyPolicy"
+	ControlService_ExpireReservations_FullMethodName = "/fluxgate.control.v1.ControlService/ExpireReservations"
+	ControlService_ReserveQuota_FullMethodName       = "/fluxgate.control.v1.ControlService/ReserveQuota"
+	ControlService_SettleQuota_FullMethodName        = "/fluxgate.control.v1.ControlService/SettleQuota"
+	ControlService_RefundQuota_FullMethodName        = "/fluxgate.control.v1.ControlService/RefundQuota"
+	ControlService_IngestUsageBatch_FullMethodName   = "/fluxgate.control.v1.ControlService/IngestUsageBatch"
+	ControlService_GetTenantBalance_FullMethodName   = "/fluxgate.control.v1.ControlService/GetTenantBalance"
 )
 
 // ControlServiceClient is the client API for ControlService service.
@@ -32,6 +34,8 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ControlServiceClient interface {
 	ValidateAPIKey(ctx context.Context, in *ValidateAPIKeyRequest, opts ...grpc.CallOption) (*ValidateAPIKeyResponse, error)
+	GetKeyPolicy(ctx context.Context, in *GetKeyPolicyRequest, opts ...grpc.CallOption) (*GetKeyPolicyResponse, error)
+	ExpireReservations(ctx context.Context, in *ExpireReservationsRequest, opts ...grpc.CallOption) (*ExpireReservationsResponse, error)
 	ReserveQuota(ctx context.Context, in *ReserveQuotaRequest, opts ...grpc.CallOption) (*ReserveQuotaResponse, error)
 	SettleQuota(ctx context.Context, in *SettleQuotaRequest, opts ...grpc.CallOption) (*SettleQuotaResponse, error)
 	RefundQuota(ctx context.Context, in *RefundQuotaRequest, opts ...grpc.CallOption) (*RefundQuotaResponse, error)
@@ -51,6 +55,26 @@ func (c *controlServiceClient) ValidateAPIKey(ctx context.Context, in *ValidateA
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ValidateAPIKeyResponse)
 	err := c.cc.Invoke(ctx, ControlService_ValidateAPIKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controlServiceClient) GetKeyPolicy(ctx context.Context, in *GetKeyPolicyRequest, opts ...grpc.CallOption) (*GetKeyPolicyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetKeyPolicyResponse)
+	err := c.cc.Invoke(ctx, ControlService_GetKeyPolicy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controlServiceClient) ExpireReservations(ctx context.Context, in *ExpireReservationsRequest, opts ...grpc.CallOption) (*ExpireReservationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExpireReservationsResponse)
+	err := c.cc.Invoke(ctx, ControlService_ExpireReservations_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +136,8 @@ func (c *controlServiceClient) GetTenantBalance(ctx context.Context, in *GetTena
 // for forward compatibility.
 type ControlServiceServer interface {
 	ValidateAPIKey(context.Context, *ValidateAPIKeyRequest) (*ValidateAPIKeyResponse, error)
+	GetKeyPolicy(context.Context, *GetKeyPolicyRequest) (*GetKeyPolicyResponse, error)
+	ExpireReservations(context.Context, *ExpireReservationsRequest) (*ExpireReservationsResponse, error)
 	ReserveQuota(context.Context, *ReserveQuotaRequest) (*ReserveQuotaResponse, error)
 	SettleQuota(context.Context, *SettleQuotaRequest) (*SettleQuotaResponse, error)
 	RefundQuota(context.Context, *RefundQuotaRequest) (*RefundQuotaResponse, error)
@@ -129,6 +155,12 @@ type UnimplementedControlServiceServer struct{}
 
 func (UnimplementedControlServiceServer) ValidateAPIKey(context.Context, *ValidateAPIKeyRequest) (*ValidateAPIKeyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ValidateAPIKey not implemented")
+}
+func (UnimplementedControlServiceServer) GetKeyPolicy(context.Context, *GetKeyPolicyRequest) (*GetKeyPolicyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetKeyPolicy not implemented")
+}
+func (UnimplementedControlServiceServer) ExpireReservations(context.Context, *ExpireReservationsRequest) (*ExpireReservationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ExpireReservations not implemented")
 }
 func (UnimplementedControlServiceServer) ReserveQuota(context.Context, *ReserveQuotaRequest) (*ReserveQuotaResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReserveQuota not implemented")
@@ -180,6 +212,42 @@ func _ControlService_ValidateAPIKey_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ControlServiceServer).ValidateAPIKey(ctx, req.(*ValidateAPIKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ControlService_GetKeyPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetKeyPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControlServiceServer).GetKeyPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ControlService_GetKeyPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControlServiceServer).GetKeyPolicy(ctx, req.(*GetKeyPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ControlService_ExpireReservations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExpireReservationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControlServiceServer).ExpireReservations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ControlService_ExpireReservations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControlServiceServer).ExpireReservations(ctx, req.(*ExpireReservationsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -284,6 +352,14 @@ var ControlService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ValidateAPIKey",
 			Handler:    _ControlService_ValidateAPIKey_Handler,
+		},
+		{
+			MethodName: "GetKeyPolicy",
+			Handler:    _ControlService_GetKeyPolicy_Handler,
+		},
+		{
+			MethodName: "ExpireReservations",
+			Handler:    _ControlService_ExpireReservations_Handler,
 		},
 		{
 			MethodName: "ReserveQuota",

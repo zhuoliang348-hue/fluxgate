@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"log/slog"
 	"net"
 	"os"
 	"time"
@@ -30,17 +31,20 @@ func seedDemo(ctx context.Context, store ledger.Provisioner) error {
 
 func Control(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("control", flag.ContinueOnError)
-	path := flags.String("config", "", "optional gateway YAML for tracing and pprof")
+	path := flags.String("config", "", "optional gateway YAML for security, billing and observability")
+	metricsAddr := flags.String("metrics-addr", "", "optional /metrics and /healthz listener")
 	addr := flags.String("listen", "127.0.0.1:9092", "private gRPC listener")
 	if err := ParseFlags(flags, args); err != nil {
 		return err
 	}
+	cfg := config.Defaults()
 	var tracing *observability.Tracing
 	if *path != "" {
 		c, err := config.Load(*path)
 		if err != nil {
 			return err
 		}
+		cfg = *c
 		tracing, err = observability.NewTracing(ctx, c.Tracing, nil)
 		if err != nil {
 			return err
@@ -67,11 +71,29 @@ func Control(ctx context.Context, args []string) error {
 	if err := seedDemo(ctx, store); err != nil {
 		return err
 	}
+	o := cfg.Control
+	if token := os.Getenv("FLUXGATE_CONTROL_AUTH_TOKEN"); token != "" {
+		o.AuthToken = token
+	}
+	server, err := control.NewServerWithOptions(store, control.ServerOptions{
+		Tracing: tracing, AuthToken: o.AuthToken, TLSEnabled: o.TLSEnabled,
+		TLSCertFile: o.TLSCertFile, TLSKeyFile: o.TLSKeyFile, TLSCAFile: o.TLSCAFile,
+	})
+	if err != nil {
+		return err
+	}
+	metrics := observability.NewRegistry(nil, nil, nil)
+	admin, err := observability.StartProtectedMetrics(*metricsAddr, metrics, cfg.Server.MetricsToken, cfg.Server.MaxHeaderBytes)
+	if err != nil {
+		return err
+	}
+	defer admin.Shutdown(context.Background())
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		return err
 	}
-	server := control.NewTracedServer(store, tracing)
+	stopReaper := startReaper(ctx, store, cfg.Ledger, metrics)
+	defer stopReaper()
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(ln) }()
 	select {
@@ -86,4 +108,27 @@ func Control(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
+}
+
+func startReaper(ctx context.Context, store ledger.Store, c ledger.FlushConfig, m *observability.Registry) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(c.ReaperInterval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-tick.C:
+				n, err := store.ExpireReservations(ctx, now, c.ReaperBatchSize)
+				m.ExpiredReservations.Add(float64(n))
+				if err != nil && ctx.Err() == nil {
+					slog.Warn("reservation expiry failed", "error", err)
+				}
+			}
+		}
+	}()
+	return func() { cancel(); <-done }
 }

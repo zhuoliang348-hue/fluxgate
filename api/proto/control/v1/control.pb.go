@@ -165,6 +165,238 @@ func (x *ValidateAPIKeyResponse) GetAllowedModels() []string {
 	return nil
 }
 
+type GetKeyPolicyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetKeyPolicyRequest) Reset() {
+	*x = GetKeyPolicyRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetKeyPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetKeyPolicyRequest) ProtoMessage() {}
+
+func (x *GetKeyPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetKeyPolicyRequest.ProtoReflect.Descriptor instead.
+func (*GetKeyPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetKeyPolicyRequest) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
+	}
+	return ""
+}
+
+type GetKeyPolicyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         bool                   `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	Revoked       bool                   `protobuf:"varint,2,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	TenantId      string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	KeyId         string                 `protobuf:"bytes,4,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	RpmLimit      int64                  `protobuf:"varint,5,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
+	TpmLimit      int64                  `protobuf:"varint,6,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
+	AllowedModels []string               `protobuf:"bytes,7,rep,name=allowed_models,json=allowedModels,proto3" json:"allowed_models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetKeyPolicyResponse) Reset() {
+	*x = GetKeyPolicyResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetKeyPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetKeyPolicyResponse) ProtoMessage() {}
+
+func (x *GetKeyPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetKeyPolicyResponse.ProtoReflect.Descriptor instead.
+func (*GetKeyPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetKeyPolicyResponse) GetFound() bool {
+	if x != nil {
+		return x.Found
+	}
+	return false
+}
+
+func (x *GetKeyPolicyResponse) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
+func (x *GetKeyPolicyResponse) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *GetKeyPolicyResponse) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
+	}
+	return ""
+}
+
+func (x *GetKeyPolicyResponse) GetRpmLimit() int64 {
+	if x != nil {
+		return x.RpmLimit
+	}
+	return 0
+}
+
+func (x *GetKeyPolicyResponse) GetTpmLimit() int64 {
+	if x != nil {
+		return x.TpmLimit
+	}
+	return 0
+}
+
+func (x *GetKeyPolicyResponse) GetAllowedModels() []string {
+	if x != nil {
+		return x.AllowedModels
+	}
+	return nil
+}
+
+type ExpireReservationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BeforeUnixMs  int64                  `protobuf:"varint,1,opt,name=before_unix_ms,json=beforeUnixMs,proto3" json:"before_unix_ms,omitempty"`
+	Limit         int64                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExpireReservationsRequest) Reset() {
+	*x = ExpireReservationsRequest{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExpireReservationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExpireReservationsRequest) ProtoMessage() {}
+
+func (x *ExpireReservationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExpireReservationsRequest.ProtoReflect.Descriptor instead.
+func (*ExpireReservationsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ExpireReservationsRequest) GetBeforeUnixMs() int64 {
+	if x != nil {
+		return x.BeforeUnixMs
+	}
+	return 0
+}
+
+func (x *ExpireReservationsRequest) GetLimit() int64 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ExpireReservationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Expired       int64                  `protobuf:"varint,1,opt,name=expired,proto3" json:"expired,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExpireReservationsResponse) Reset() {
+	*x = ExpireReservationsResponse{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExpireReservationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExpireReservationsResponse) ProtoMessage() {}
+
+func (x *ExpireReservationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExpireReservationsResponse.ProtoReflect.Descriptor instead.
+func (*ExpireReservationsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ExpireReservationsResponse) GetExpired() int64 {
+	if x != nil {
+		return x.Expired
+	}
+	return 0
+}
+
 type ReserveQuotaRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	RequestId       string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -172,13 +404,14 @@ type ReserveQuotaRequest struct {
 	KeyId           string                 `protobuf:"bytes,3,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
 	Model           string                 `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
 	EstimatedMicros int64                  `protobuf:"varint,5,opt,name=estimated_micros,json=estimatedMicros,proto3" json:"estimated_micros,omitempty"`
+	TtlMs           int64                  `protobuf:"varint,6,opt,name=ttl_ms,json=ttlMs,proto3" json:"ttl_ms,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ReserveQuotaRequest) Reset() {
 	*x = ReserveQuotaRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[2]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +423,7 @@ func (x *ReserveQuotaRequest) String() string {
 func (*ReserveQuotaRequest) ProtoMessage() {}
 
 func (x *ReserveQuotaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[2]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -203,7 +436,7 @@ func (x *ReserveQuotaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReserveQuotaRequest.ProtoReflect.Descriptor instead.
 func (*ReserveQuotaRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReserveQuotaRequest) GetRequestId() string {
@@ -241,6 +474,13 @@ func (x *ReserveQuotaRequest) GetEstimatedMicros() int64 {
 	return 0
 }
 
+func (x *ReserveQuotaRequest) GetTtlMs() int64 {
+	if x != nil {
+		return x.TtlMs
+	}
+	return 0
+}
+
 type ReserveQuotaResponse struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
 	Reserved               bool                   `protobuf:"varint,1,opt,name=reserved,proto3" json:"reserved,omitempty"`
@@ -253,7 +493,7 @@ type ReserveQuotaResponse struct {
 
 func (x *ReserveQuotaResponse) Reset() {
 	*x = ReserveQuotaResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[3]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -265,7 +505,7 @@ func (x *ReserveQuotaResponse) String() string {
 func (*ReserveQuotaResponse) ProtoMessage() {}
 
 func (x *ReserveQuotaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[3]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -278,7 +518,7 @@ func (x *ReserveQuotaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReserveQuotaResponse.ProtoReflect.Descriptor instead.
 func (*ReserveQuotaResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReserveQuotaResponse) GetReserved() bool {
@@ -321,7 +561,7 @@ type SettleQuotaRequest struct {
 
 func (x *SettleQuotaRequest) Reset() {
 	*x = SettleQuotaRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[4]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -333,7 +573,7 @@ func (x *SettleQuotaRequest) String() string {
 func (*SettleQuotaRequest) ProtoMessage() {}
 
 func (x *SettleQuotaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[4]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -346,7 +586,7 @@ func (x *SettleQuotaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettleQuotaRequest.ProtoReflect.Descriptor instead.
 func (*SettleQuotaRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{4}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SettleQuotaRequest) GetRequestId() string {
@@ -389,7 +629,7 @@ type SettleQuotaResponse struct {
 
 func (x *SettleQuotaResponse) Reset() {
 	*x = SettleQuotaResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[5]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -401,7 +641,7 @@ func (x *SettleQuotaResponse) String() string {
 func (*SettleQuotaResponse) ProtoMessage() {}
 
 func (x *SettleQuotaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[5]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -414,7 +654,7 @@ func (x *SettleQuotaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettleQuotaResponse.ProtoReflect.Descriptor instead.
 func (*SettleQuotaResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SettleQuotaResponse) GetSettled() bool {
@@ -455,7 +695,7 @@ type RefundQuotaRequest struct {
 
 func (x *RefundQuotaRequest) Reset() {
 	*x = RefundQuotaRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[6]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -467,7 +707,7 @@ func (x *RefundQuotaRequest) String() string {
 func (*RefundQuotaRequest) ProtoMessage() {}
 
 func (x *RefundQuotaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[6]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -480,7 +720,7 @@ func (x *RefundQuotaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefundQuotaRequest.ProtoReflect.Descriptor instead.
 func (*RefundQuotaRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{6}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RefundQuotaRequest) GetRequestId() string {
@@ -508,7 +748,7 @@ type RefundQuotaResponse struct {
 
 func (x *RefundQuotaResponse) Reset() {
 	*x = RefundQuotaResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[7]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +760,7 @@ func (x *RefundQuotaResponse) String() string {
 func (*RefundQuotaResponse) ProtoMessage() {}
 
 func (x *RefundQuotaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[7]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,7 +773,7 @@ func (x *RefundQuotaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefundQuotaResponse.ProtoReflect.Descriptor instead.
 func (*RefundQuotaResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{7}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RefundQuotaResponse) GetRefunded() bool {
@@ -582,7 +822,7 @@ type UsageEvent struct {
 
 func (x *UsageEvent) Reset() {
 	*x = UsageEvent{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[8]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +834,7 @@ func (x *UsageEvent) String() string {
 func (*UsageEvent) ProtoMessage() {}
 
 func (x *UsageEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[8]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +847,7 @@ func (x *UsageEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageEvent.ProtoReflect.Descriptor instead.
 func (*UsageEvent) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{8}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UsageEvent) GetRequestId() string {
@@ -738,7 +978,7 @@ type IngestUsageBatchRequest struct {
 
 func (x *IngestUsageBatchRequest) Reset() {
 	*x = IngestUsageBatchRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[9]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +990,7 @@ func (x *IngestUsageBatchRequest) String() string {
 func (*IngestUsageBatchRequest) ProtoMessage() {}
 
 func (x *IngestUsageBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[9]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +1003,7 @@ func (x *IngestUsageBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestUsageBatchRequest.ProtoReflect.Descriptor instead.
 func (*IngestUsageBatchRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{9}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *IngestUsageBatchRequest) GetEvents() []*UsageEvent {
@@ -782,7 +1022,7 @@ type IngestUsageBatchResponse struct {
 
 func (x *IngestUsageBatchResponse) Reset() {
 	*x = IngestUsageBatchResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[10]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +1034,7 @@ func (x *IngestUsageBatchResponse) String() string {
 func (*IngestUsageBatchResponse) ProtoMessage() {}
 
 func (x *IngestUsageBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[10]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +1047,7 @@ func (x *IngestUsageBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestUsageBatchResponse.ProtoReflect.Descriptor instead.
 func (*IngestUsageBatchResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{10}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *IngestUsageBatchResponse) GetInserted() int64 {
@@ -826,7 +1066,7 @@ type GetTenantBalanceRequest struct {
 
 func (x *GetTenantBalanceRequest) Reset() {
 	*x = GetTenantBalanceRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[11]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -838,7 +1078,7 @@ func (x *GetTenantBalanceRequest) String() string {
 func (*GetTenantBalanceRequest) ProtoMessage() {}
 
 func (x *GetTenantBalanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[11]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -851,7 +1091,7 @@ func (x *GetTenantBalanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTenantBalanceRequest.ProtoReflect.Descriptor instead.
 func (*GetTenantBalanceRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{11}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetTenantBalanceRequest) GetTenantId() string {
@@ -873,7 +1113,7 @@ type GetTenantBalanceResponse struct {
 
 func (x *GetTenantBalanceResponse) Reset() {
 	*x = GetTenantBalanceResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[12]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -885,7 +1125,7 @@ func (x *GetTenantBalanceResponse) String() string {
 func (*GetTenantBalanceResponse) ProtoMessage() {}
 
 func (x *GetTenantBalanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[12]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -898,7 +1138,7 @@ func (x *GetTenantBalanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTenantBalanceResponse.ProtoReflect.Descriptor instead.
 func (*GetTenantBalanceResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{12}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetTenantBalanceResponse) GetBalanceMicros() int64 {
@@ -944,14 +1184,30 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	"\trpm_limit\x18\x05 \x01(\x03R\brpmLimit\x12\x1b\n" +
 	"\ttpm_limit\x18\x06 \x01(\x03R\btpmLimit\x12%\n" +
 	"\x0ebalance_micros\x18\a \x01(\x03R\rbalanceMicros\x12%\n" +
-	"\x0eallowed_models\x18\b \x03(\tR\rallowedModels\"\xa9\x01\n" +
+	"\x0eallowed_models\x18\b \x03(\tR\rallowedModels\",\n" +
+	"\x13GetKeyPolicyRequest\x12\x15\n" +
+	"\x06key_id\x18\x01 \x01(\tR\x05keyId\"\xdb\x01\n" +
+	"\x14GetKeyPolicyResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\bR\x05found\x12\x18\n" +
+	"\arevoked\x18\x02 \x01(\bR\arevoked\x12\x1b\n" +
+	"\ttenant_id\x18\x03 \x01(\tR\btenantId\x12\x15\n" +
+	"\x06key_id\x18\x04 \x01(\tR\x05keyId\x12\x1b\n" +
+	"\trpm_limit\x18\x05 \x01(\x03R\brpmLimit\x12\x1b\n" +
+	"\ttpm_limit\x18\x06 \x01(\x03R\btpmLimit\x12%\n" +
+	"\x0eallowed_models\x18\a \x03(\tR\rallowedModels\"W\n" +
+	"\x19ExpireReservationsRequest\x12$\n" +
+	"\x0ebefore_unix_ms\x18\x01 \x01(\x03R\fbeforeUnixMs\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x03R\x05limit\"6\n" +
+	"\x1aExpireReservationsResponse\x12\x18\n" +
+	"\aexpired\x18\x01 \x01(\x03R\aexpired\"\xc0\x01\n" +
 	"\x13ReserveQuotaRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x15\n" +
 	"\x06key_id\x18\x03 \x01(\tR\x05keyId\x12\x14\n" +
 	"\x05model\x18\x04 \x01(\tR\x05model\x12)\n" +
-	"\x10estimated_micros\x18\x05 \x01(\x03R\x0festimatedMicros\"\xb2\x01\n" +
+	"\x10estimated_micros\x18\x05 \x01(\x03R\x0festimatedMicros\x12\x15\n" +
+	"\x06ttl_ms\x18\x06 \x01(\x03R\x05ttlMs\"\xb2\x01\n" +
 	"\x14ReserveQuotaResponse\x12\x1a\n" +
 	"\breserved\x18\x01 \x01(\bR\breserved\x12%\n" +
 	"\x0ealready_exists\x18\x02 \x01(\bR\ralreadyExists\x128\n" +
@@ -1011,9 +1267,11 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	"\x0ebalance_micros\x18\x01 \x01(\x03R\rbalanceMicros\x12'\n" +
 	"\x0freserved_micros\x18\x02 \x01(\x03R\x0ereservedMicros\x120\n" +
 	"\x14total_settled_micros\x18\x03 \x01(\x03R\x12totalSettledMicros\x12*\n" +
-	"\x11usage_event_count\x18\x04 \x01(\x03R\x0fusageEventCount2\x86\x05\n" +
+	"\x11usage_event_count\x18\x04 \x01(\x03R\x0fusageEventCount2\xe2\x06\n" +
 	"\x0eControlService\x12i\n" +
 	"\x0eValidateAPIKey\x12*.fluxgate.control.v1.ValidateAPIKeyRequest\x1a+.fluxgate.control.v1.ValidateAPIKeyResponse\x12c\n" +
+	"\fGetKeyPolicy\x12(.fluxgate.control.v1.GetKeyPolicyRequest\x1a).fluxgate.control.v1.GetKeyPolicyResponse\x12u\n" +
+	"\x12ExpireReservations\x12..fluxgate.control.v1.ExpireReservationsRequest\x1a/.fluxgate.control.v1.ExpireReservationsResponse\x12c\n" +
 	"\fReserveQuota\x12(.fluxgate.control.v1.ReserveQuotaRequest\x1a).fluxgate.control.v1.ReserveQuotaResponse\x12`\n" +
 	"\vSettleQuota\x12'.fluxgate.control.v1.SettleQuotaRequest\x1a(.fluxgate.control.v1.SettleQuotaResponse\x12`\n" +
 	"\vRefundQuota\x12'.fluxgate.control.v1.RefundQuotaRequest\x1a(.fluxgate.control.v1.RefundQuotaResponse\x12o\n" +
@@ -1032,38 +1290,46 @@ func file_api_proto_control_v1_control_proto_rawDescGZIP() []byte {
 	return file_api_proto_control_v1_control_proto_rawDescData
 }
 
-var file_api_proto_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_api_proto_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_api_proto_control_v1_control_proto_goTypes = []any{
-	(*ValidateAPIKeyRequest)(nil),    // 0: fluxgate.control.v1.ValidateAPIKeyRequest
-	(*ValidateAPIKeyResponse)(nil),   // 1: fluxgate.control.v1.ValidateAPIKeyResponse
-	(*ReserveQuotaRequest)(nil),      // 2: fluxgate.control.v1.ReserveQuotaRequest
-	(*ReserveQuotaResponse)(nil),     // 3: fluxgate.control.v1.ReserveQuotaResponse
-	(*SettleQuotaRequest)(nil),       // 4: fluxgate.control.v1.SettleQuotaRequest
-	(*SettleQuotaResponse)(nil),      // 5: fluxgate.control.v1.SettleQuotaResponse
-	(*RefundQuotaRequest)(nil),       // 6: fluxgate.control.v1.RefundQuotaRequest
-	(*RefundQuotaResponse)(nil),      // 7: fluxgate.control.v1.RefundQuotaResponse
-	(*UsageEvent)(nil),               // 8: fluxgate.control.v1.UsageEvent
-	(*IngestUsageBatchRequest)(nil),  // 9: fluxgate.control.v1.IngestUsageBatchRequest
-	(*IngestUsageBatchResponse)(nil), // 10: fluxgate.control.v1.IngestUsageBatchResponse
-	(*GetTenantBalanceRequest)(nil),  // 11: fluxgate.control.v1.GetTenantBalanceRequest
-	(*GetTenantBalanceResponse)(nil), // 12: fluxgate.control.v1.GetTenantBalanceResponse
+	(*ValidateAPIKeyRequest)(nil),      // 0: fluxgate.control.v1.ValidateAPIKeyRequest
+	(*ValidateAPIKeyResponse)(nil),     // 1: fluxgate.control.v1.ValidateAPIKeyResponse
+	(*GetKeyPolicyRequest)(nil),        // 2: fluxgate.control.v1.GetKeyPolicyRequest
+	(*GetKeyPolicyResponse)(nil),       // 3: fluxgate.control.v1.GetKeyPolicyResponse
+	(*ExpireReservationsRequest)(nil),  // 4: fluxgate.control.v1.ExpireReservationsRequest
+	(*ExpireReservationsResponse)(nil), // 5: fluxgate.control.v1.ExpireReservationsResponse
+	(*ReserveQuotaRequest)(nil),        // 6: fluxgate.control.v1.ReserveQuotaRequest
+	(*ReserveQuotaResponse)(nil),       // 7: fluxgate.control.v1.ReserveQuotaResponse
+	(*SettleQuotaRequest)(nil),         // 8: fluxgate.control.v1.SettleQuotaRequest
+	(*SettleQuotaResponse)(nil),        // 9: fluxgate.control.v1.SettleQuotaResponse
+	(*RefundQuotaRequest)(nil),         // 10: fluxgate.control.v1.RefundQuotaRequest
+	(*RefundQuotaResponse)(nil),        // 11: fluxgate.control.v1.RefundQuotaResponse
+	(*UsageEvent)(nil),                 // 12: fluxgate.control.v1.UsageEvent
+	(*IngestUsageBatchRequest)(nil),    // 13: fluxgate.control.v1.IngestUsageBatchRequest
+	(*IngestUsageBatchResponse)(nil),   // 14: fluxgate.control.v1.IngestUsageBatchResponse
+	(*GetTenantBalanceRequest)(nil),    // 15: fluxgate.control.v1.GetTenantBalanceRequest
+	(*GetTenantBalanceResponse)(nil),   // 16: fluxgate.control.v1.GetTenantBalanceResponse
 }
 var file_api_proto_control_v1_control_proto_depIdxs = []int32{
-	8,  // 0: fluxgate.control.v1.IngestUsageBatchRequest.events:type_name -> fluxgate.control.v1.UsageEvent
+	12, // 0: fluxgate.control.v1.IngestUsageBatchRequest.events:type_name -> fluxgate.control.v1.UsageEvent
 	0,  // 1: fluxgate.control.v1.ControlService.ValidateAPIKey:input_type -> fluxgate.control.v1.ValidateAPIKeyRequest
-	2,  // 2: fluxgate.control.v1.ControlService.ReserveQuota:input_type -> fluxgate.control.v1.ReserveQuotaRequest
-	4,  // 3: fluxgate.control.v1.ControlService.SettleQuota:input_type -> fluxgate.control.v1.SettleQuotaRequest
-	6,  // 4: fluxgate.control.v1.ControlService.RefundQuota:input_type -> fluxgate.control.v1.RefundQuotaRequest
-	9,  // 5: fluxgate.control.v1.ControlService.IngestUsageBatch:input_type -> fluxgate.control.v1.IngestUsageBatchRequest
-	11, // 6: fluxgate.control.v1.ControlService.GetTenantBalance:input_type -> fluxgate.control.v1.GetTenantBalanceRequest
-	1,  // 7: fluxgate.control.v1.ControlService.ValidateAPIKey:output_type -> fluxgate.control.v1.ValidateAPIKeyResponse
-	3,  // 8: fluxgate.control.v1.ControlService.ReserveQuota:output_type -> fluxgate.control.v1.ReserveQuotaResponse
-	5,  // 9: fluxgate.control.v1.ControlService.SettleQuota:output_type -> fluxgate.control.v1.SettleQuotaResponse
-	7,  // 10: fluxgate.control.v1.ControlService.RefundQuota:output_type -> fluxgate.control.v1.RefundQuotaResponse
-	10, // 11: fluxgate.control.v1.ControlService.IngestUsageBatch:output_type -> fluxgate.control.v1.IngestUsageBatchResponse
-	12, // 12: fluxgate.control.v1.ControlService.GetTenantBalance:output_type -> fluxgate.control.v1.GetTenantBalanceResponse
-	7,  // [7:13] is the sub-list for method output_type
-	1,  // [1:7] is the sub-list for method input_type
+	2,  // 2: fluxgate.control.v1.ControlService.GetKeyPolicy:input_type -> fluxgate.control.v1.GetKeyPolicyRequest
+	4,  // 3: fluxgate.control.v1.ControlService.ExpireReservations:input_type -> fluxgate.control.v1.ExpireReservationsRequest
+	6,  // 4: fluxgate.control.v1.ControlService.ReserveQuota:input_type -> fluxgate.control.v1.ReserveQuotaRequest
+	8,  // 5: fluxgate.control.v1.ControlService.SettleQuota:input_type -> fluxgate.control.v1.SettleQuotaRequest
+	10, // 6: fluxgate.control.v1.ControlService.RefundQuota:input_type -> fluxgate.control.v1.RefundQuotaRequest
+	13, // 7: fluxgate.control.v1.ControlService.IngestUsageBatch:input_type -> fluxgate.control.v1.IngestUsageBatchRequest
+	15, // 8: fluxgate.control.v1.ControlService.GetTenantBalance:input_type -> fluxgate.control.v1.GetTenantBalanceRequest
+	1,  // 9: fluxgate.control.v1.ControlService.ValidateAPIKey:output_type -> fluxgate.control.v1.ValidateAPIKeyResponse
+	3,  // 10: fluxgate.control.v1.ControlService.GetKeyPolicy:output_type -> fluxgate.control.v1.GetKeyPolicyResponse
+	5,  // 11: fluxgate.control.v1.ControlService.ExpireReservations:output_type -> fluxgate.control.v1.ExpireReservationsResponse
+	7,  // 12: fluxgate.control.v1.ControlService.ReserveQuota:output_type -> fluxgate.control.v1.ReserveQuotaResponse
+	9,  // 13: fluxgate.control.v1.ControlService.SettleQuota:output_type -> fluxgate.control.v1.SettleQuotaResponse
+	11, // 14: fluxgate.control.v1.ControlService.RefundQuota:output_type -> fluxgate.control.v1.RefundQuotaResponse
+	14, // 15: fluxgate.control.v1.ControlService.IngestUsageBatch:output_type -> fluxgate.control.v1.IngestUsageBatchResponse
+	16, // 16: fluxgate.control.v1.ControlService.GetTenantBalance:output_type -> fluxgate.control.v1.GetTenantBalanceResponse
+	9,  // [9:17] is the sub-list for method output_type
+	1,  // [1:9] is the sub-list for method input_type
 	1,  // [1:1] is the sub-list for extension type_name
 	1,  // [1:1] is the sub-list for extension extendee
 	0,  // [0:1] is the sub-list for field type_name
@@ -1080,7 +1346,7 @@ func file_api_proto_control_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_control_v1_control_proto_rawDesc), len(file_api_proto_control_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

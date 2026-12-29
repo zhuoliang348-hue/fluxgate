@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/fluxgate/fluxgate/internal/auth"
 	"github.com/fluxgate/fluxgate/internal/ledger"
@@ -24,8 +25,8 @@ type loseReply struct {
 	reserveLost bool
 }
 
-func (s *loseReply) Reserve(ctx context.Context, id, tenant, key, model string, estimate int64) (ledger.Result, error) {
-	r, err := s.Store.Reserve(ctx, id, tenant, key, model, estimate)
+func (s *loseReply) ReserveWithTTL(ctx context.Context, id, tenant, key, model string, estimate int64, ttl time.Duration) (ledger.Result, error) {
+	r, err := s.Store.ReserveWithTTL(ctx, id, tenant, key, model, estimate, ttl)
 	if s.reserveLost {
 		return ledger.Result{}, context.DeadlineExceeded
 	}

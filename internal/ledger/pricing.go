@@ -63,10 +63,23 @@ func (p Pricing) Estimate(req *adapter.ChatRequest) (tokens, micros int64, err e
 	if completion <= 0 || completion > 1e10 {
 		return 0, 0, ErrInvalid
 	}
+	prompt := EstimatePromptTokens(req)
+	return prompt + completion, p.Cost(req.Model, prompt, completion), nil
+}
+
+func EstimatePromptTokens(req *adapter.ChatRequest) int64 {
 	var prompt int64
 	for _, msg := range req.Messages {
 		// One token per four JSON bytes, plus one framing token per message.
 		prompt += 1 + int64((len(msg.Role)+len(msg.Content)+len(msg.Extra)+3)/4)
 	}
-	return prompt + completion, p.Cost(req.Model, prompt, completion), nil
+	return prompt
+}
+
+// Use subtraction before division to avoid overflow at MaxInt64.
+func EstimateCompletionTokens(outputBytes int64) int64 {
+	if outputBytes <= 0 {
+		return 0
+	}
+	return 1 + (outputBytes-1)/4
 }

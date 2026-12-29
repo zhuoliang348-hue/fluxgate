@@ -10,14 +10,30 @@ import (
 	"github.com/fluxgate/fluxgate/internal/observability"
 )
 
+type Meta = AttemptInfo
+
 type AttemptInfo struct {
-	Upstream string
-	Attempts int
+	UpstreamModel string
+	Upstream      string
+	Attempts      int
 }
 
 func (r *Router) Complete(ctx context.Context, req *adapter.ChatRequest) (AttemptInfo, *adapter.ChatResponse, error) {
+	return r.CompleteWithAdmission(ctx, req, nil)
+}
+
+// CompleteWithAdmission checks each selected route before dispatch. Local
+// admission failures neither trip the breaker nor trigger provider failover.
+func (r *Router) CompleteWithAdmission(ctx context.Context, req *adapter.ChatRequest, admit func(*Upstream) error) (AttemptInfo, *adapter.ChatResponse, error) {
+	var admissionErr error
 	var response *adapter.ChatResponse
 	result, err := r.Attempts(ctx, r.cfg.MaxAttempts, req, func(lease *Lease, _ AttemptInfo) error {
+		if admit != nil {
+			admissionErr = admit(lease.Upstream)
+			if admissionErr != nil {
+				return nil
+			}
+		}
 		start := time.Now()
 		var err error
 		callCtx, span := observability.Upstream(ctx, lease.Upstream.Config.Name)
@@ -32,6 +48,9 @@ func (r *Router) Complete(ctx context.Context, req *adapter.ChatRequest) (Attemp
 		}
 		return err
 	})
+	if admissionErr != nil {
+		return result, nil, admissionErr
+	}
 	return result, response, err
 }
 
@@ -54,6 +73,7 @@ func (r *Router) Attempts(ctx context.Context, limit int, req *adapter.ChatReque
 			return meta, err
 		}
 		meta.Upstream = lease.Upstream.Config.Name
+		meta.UpstreamModel = lease.Upstream.Config.UpstreamModel(req.Model)
 		meta.Attempts++
 		exclude[meta.Upstream] = struct{}{}
 		// Also release a reserved probe if the provider panics and the
@@ -68,7 +88,10 @@ func (r *Router) Attempts(ctx context.Context, limit int, req *adapter.ChatReque
 			return meta, context.Canceled
 		}
 		e := adapter.AsProviderError(last)
-		if !e.Retryable {
+		// A mapped alias can have independent credentials at its backup.
+		// Preserve ordinary 4xx semantics for pass-through model names.
+		mappedAuthFailure := e.StatusCode == 401 && lease.Upstream.Config.ModelMap[req.Model] != ""
+		if !e.Retryable && !mappedAuthFailure {
 			lease.Finish(circuitbreaker.OutcomeIgnored, 0)
 			return meta, last
 		}

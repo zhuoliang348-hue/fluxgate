@@ -10,13 +10,25 @@ import (
 
 var ErrClosed = errors.New("usage flusher closed")
 
+const DefaultReservationTTL = 5 * time.Minute
+
 type FlushConfig struct {
-	QueueSize     int           `yaml:"queue_size"`
-	BatchSize     int           `yaml:"batch_size"`
-	FlushInterval time.Duration `yaml:"flush_interval"`
+	ReservationTTL      time.Duration `yaml:"reservation_ttl"`
+	BatchReservationTTL time.Duration `yaml:"batch_reservation_ttl"`
+	ReaperInterval      time.Duration `yaml:"reaper_interval"`
+	ReaperBatchSize     int           `yaml:"reaper_batch_size"`
+	QueueSize           int           `yaml:"queue_size"`
+	BatchSize           int           `yaml:"batch_size"`
+	FlushInterval       time.Duration `yaml:"flush_interval"`
 }
 
-func DefaultFlushConfig() FlushConfig { return FlushConfig{4096, 64, 500 * time.Millisecond} }
+func DefaultFlushConfig() FlushConfig {
+	return FlushConfig{
+		QueueSize: 4096, BatchSize: 64, FlushInterval: 500 * time.Millisecond,
+		ReservationTTL: DefaultReservationTTL, BatchReservationTTL: 15 * time.Minute,
+		ReaperInterval: 30 * time.Second, ReaperBatchSize: 100,
+	}
+}
 
 type Flusher struct {
 	sink    Sink

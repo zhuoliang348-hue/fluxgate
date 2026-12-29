@@ -21,6 +21,22 @@ func NewMemStore() *MemStore {
 	return s
 }
 
+func (s *MemStore) CountActiveItems(ctx context.Context, tenantID string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.active(tenantID), ctx.Err()
+}
+
+func (s *MemStore) active(tenantID string) int64 {
+	var n int64
+	for _, b := range s.batches {
+		if b.TenantID == tenantID && (b.Status == Queued || b.Status == InProgress) {
+			n += int64(b.Total - b.Completed - b.Failed - b.Canceled)
+		}
+	}
+	return n
+}
+
 func (s *MemStore) insert(ctx context.Context, b Batch, items []Item) (Batch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -34,6 +50,10 @@ func (s *MemStore) insert(ctx context.Context, b Batch, items []Item) (Batch, er
 	if old, ok := s.batches[b.ID]; ok {
 		return old, nil
 	}
+	if b.ActiveLimit > 0 && s.active(b.TenantID)+int64(b.Total) > int64(b.ActiveLimit) {
+		return Batch{}, ErrBacklog
+	}
+	b.ActiveLimit = 0
 	if b.IdempotencyKey != "" {
 		s.idem[key] = b.ID
 	}

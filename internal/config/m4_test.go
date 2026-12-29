@@ -7,7 +7,7 @@ import (
 
 func TestBatchDefaultsAndValidation(t *testing.T) {
 	c := example(t)
-	if c.Batch != (BatchConfig{MaxItems: 1000, DefaultMaxRetries: 3}) || c.Worker != Defaults().Worker || c.Worker.Concurrency != 4 || c.Worker.LeaseTTL != 30*time.Second {
+	if c.Batch != (BatchConfig{MaxActiveItemsPerTenant: 5000, MaxItems: 1000, DefaultMaxRetries: 3}) || c.Worker != Defaults().Worker || c.Worker.Concurrency != 4 || c.Worker.LeaseTTL != 30*time.Second {
 		t.Fatal(c.Batch, c.Worker)
 	}
 	c.Batch.Enabled = true

@@ -33,23 +33,23 @@ type Options struct {
 }
 
 type Server struct {
-	writeEvent    func(http.ResponseWriter, any) error
-	tracing       *observability.Tracing
-	profiling     *observability.Admin
-	metrics       *observability.Registry
-	batches       batch.Store
-	queue         *queue.Queue
-	config        *config.Config
-	services      *services
-	closeServices func() error
-	http          *http.Server
-	drainTimeout  time.Duration
-	router        *router.Router
-	maxAttempts   int
-	cache         *cache.Cache
-	requireZero   bool
-	models        []string
-	clients       []*openai.Client
+	writeEvent              func(http.ResponseWriter, any) error
+	tracing                 *observability.Tracing
+	profiling, metricsAdmin *observability.Admin
+	metrics                 *observability.Registry
+	batches                 batch.Store
+	queue                   *queue.Queue
+	config                  *config.Config
+	services                *services
+	closeServices           func() error
+	http                    *http.Server
+	drainTimeout            time.Duration
+	router                  *router.Router
+	maxAttempts             int
+	cache                   *cache.Cache
+	requireZero             bool
+	models                  []string
+	clients                 []*openai.Client
 
 	// Admission and the transition to draining must be atomic with respect to
 	// each other. The listener stays open for probes while existing chats finish.
@@ -107,7 +107,17 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 		return nil, err
 	}
 	s.metrics = observability.NewRegistry(s.models, s.router.Breakers(), s.queue)
-	mux.Handle("GET /metrics", s.metrics.Handler())
+	if c.Server.MetricsListenAddr == "" {
+		mux.Handle("GET /metrics", s.metrics.MetricsHandler(c.Server.MetricsToken))
+	} else {
+		s.metricsAdmin, err = observability.StartProtectedMetrics(c.Server.MetricsListenAddr, s.metrics, c.Server.MetricsToken, c.Server.MaxHeaderBytes)
+		if err != nil {
+			_ = s.profiling.Shutdown(context.Background())
+			_ = s.tracing.Shutdown(context.Background())
+			_ = s.shutdownServices(context.Background())
+			return nil, err
+		}
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -124,13 +134,18 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		status := 404
 		switch r.URL.Path {
-		case "/v1/models", "/v1/chat/completions", "/readyz", "/healthz", "/metrics":
+		case "/v1/models", "/v1/chat/completions", "/readyz", "/healthz":
+			status = 405
+		case "/metrics":
+			if c.Server.MetricsListenAddr != "" {
+				break
+			}
 			status = 405
 		}
 		fail(w, r, adapter.NewError(status, "invalid_request_error", "invalid_endpoint", http.StatusText(status)))
 	})
 	handler := s.tracing.HTTP(observability.RequestIDMiddleware(s.metrics.AccessLog(log, observability.PanicRecovery(log, mux))))
-	s.http = &http.Server{Addr: c.Server.ListenAddr, ReadHeaderTimeout: c.Server.ReadHeaderTimeout, IdleTimeout: c.Server.IdleTimeout, Handler: handler}
+	s.http = &http.Server{Addr: c.Server.ListenAddr, MaxHeaderBytes: c.Server.MaxHeaderBytes, ReadHeaderTimeout: c.Server.ReadHeaderTimeout, IdleTimeout: c.Server.IdleTimeout, Handler: handler}
 	return s, nil
 }
 
@@ -182,7 +197,9 @@ func (s *Server) Shutdown(ctx context.Context) (err error) {
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, s.drainTimeout)
 	defer cancel()
-	defer func() { err = errors.Join(err, s.profiling.Shutdown(ctx), s.tracing.Shutdown(ctx)) }()
+	defer func() {
+		err = errors.Join(err, s.metricsAdmin.Shutdown(ctx), s.profiling.Shutdown(ctx), s.tracing.Shutdown(ctx))
+	}()
 	for _, client := range s.clients {
 		defer client.CloseIdleConnections()
 	}

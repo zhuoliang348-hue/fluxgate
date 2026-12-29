@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -62,13 +63,17 @@ func (p PprofConfig) Validate() error {
 }
 
 type BatchConfig struct {
-	Enabled              bool `yaml:"enabled"`
-	MaxItems             int  `yaml:"max_items"`
-	DefaultMaxRetries    int  `yaml:"default_max_retries"`
-	AllowLoopbackWebhook bool `yaml:"allow_loopback_webhook"`
+	MaxActiveItemsPerTenant int    `yaml:"max_active_items_per_tenant"`
+	WebhookSecret           string `yaml:"webhook_secret"`
+	Enabled                 bool   `yaml:"enabled"`
+	MaxItems                int    `yaml:"max_items"`
+	DefaultMaxRetries       int    `yaml:"default_max_retries"`
+	AllowLoopbackWebhook    bool   `yaml:"allow_loopback_webhook"`
 }
 
 type WorkerConfig struct {
+	BatchRPMRatio   float64       `yaml:"batch_rpm_ratio"`
+	BatchTPMRatio   float64       `yaml:"batch_tpm_ratio"`
 	Concurrency     int           `yaml:"concurrency"`
 	LeaseTTL        time.Duration `yaml:"lease_ttl"`
 	PromoteInterval time.Duration `yaml:"promote_interval"`
@@ -79,6 +84,9 @@ type WorkerConfig struct {
 }
 
 func (w WorkerConfig) Validate() error {
+	if err := w.validateRatios(); err != nil {
+		return err
+	}
 	if w.Concurrency < 1 || w.LeaseTTL < 3*time.Millisecond || w.PromoteInterval <= 0 || w.ReclaimInterval <= 0 ||
 		w.BackoffBase < time.Millisecond || w.BackoffMax < w.BackoffBase || w.ShutdownTimeout <= 0 {
 		return errors.New("invalid worker concurrency, lease, intervals, backoff or shutdown timeout")
@@ -91,12 +99,19 @@ type AuthConfig struct {
 	CacheTTL time.Duration `yaml:"cache_ttl"`
 }
 type ControlConfig struct {
-	Addr    string        `yaml:"addr"`
-	Timeout time.Duration `yaml:"timeout"`
+	AuthToken     string        `yaml:"auth_token"`
+	TLSEnabled    bool          `yaml:"tls_enabled"`
+	TLSCertFile   string        `yaml:"tls_cert_file"`
+	TLSKeyFile    string        `yaml:"tls_key_file"`
+	TLSCAFile     string        `yaml:"tls_ca_file"`
+	TLSServerName string        `yaml:"tls_server_name"`
+	Addr          string        `yaml:"addr"`
+	Timeout       time.Duration `yaml:"timeout"`
 }
 type RedisConfig struct {
-	Addr    string        `yaml:"addr"`
-	Timeout time.Duration `yaml:"timeout"`
+	Password string        `yaml:"password"`
+	Addr     string        `yaml:"addr"`
+	Timeout  time.Duration `yaml:"timeout"`
 }
 type RateLimitConfig struct {
 	DegradeMode string `yaml:"degrade_mode"`
@@ -127,6 +142,7 @@ type ProxyConfig struct {
 // explicit false values and lets Validate reject explicit invalid zeros.
 func Defaults() Config {
 	return Config{
+		Server:         ServerConfig{MaxHeaderBytes: 65536},
 		Tracing:        TracingConfig{ServiceName: "fluxgate", Exporter: "none", SampleRatio: 1},
 		Pprof:          PprofConfig{ListenAddr: "127.0.0.1:6060"},
 		Routing:        RoutingConfig{Strategy: "ewma", MaxAttempts: 2, EWMAAlpha: 0.3, EWMAFloorMS: 1},
@@ -139,13 +155,16 @@ func Defaults() Config {
 		RateLimit:      RateLimitConfig{DegradeMode: ratelimit.LocalFallback},
 		Pricing:        ledger.Pricing{Default: ledger.Price{PromptMicrosPer1K: 1000, CompletionMicrosPer1K: 2000}, DefaultMaxTokens: 1024},
 		Ledger:         ledger.DefaultFlushConfig(),
-		Batch:          BatchConfig{MaxItems: 1000, DefaultMaxRetries: 3},
-		Worker: WorkerConfig{Concurrency: 4, LeaseTTL: 30 * time.Second, PromoteInterval: 200 * time.Millisecond,
+		Batch:          BatchConfig{MaxActiveItemsPerTenant: 5000, MaxItems: 1000, DefaultMaxRetries: 3},
+		Worker: WorkerConfig{BatchRPMRatio: 0.5, BatchTPMRatio: 0.5, Concurrency: 4, LeaseTTL: 30 * time.Second, PromoteInterval: 200 * time.Millisecond,
 			ReclaimInterval: time.Second, BackoffBase: 500 * time.Millisecond, BackoffMax: 30 * time.Second, ShutdownTimeout: 30 * time.Second},
 	}
 }
 
 type ServerConfig struct {
+	MaxHeaderBytes       int           `yaml:"max_header_bytes"`
+	MetricsListenAddr    string        `yaml:"metrics_listen_addr"`
+	MetricsToken         string        `yaml:"metrics_token"`
 	ListenAddr           string        `yaml:"listen_addr"`
 	ReadHeaderTimeout    time.Duration `yaml:"read_header_timeout"`
 	IdleTimeout          time.Duration `yaml:"idle_timeout"`
@@ -166,14 +185,18 @@ type TransportConfig struct {
 }
 
 type UpstreamConfig struct {
-	Name         string        `yaml:"name"`
-	ProviderType string        `yaml:"provider_type"`
-	BaseURL      string        `yaml:"base_url"`
-	APIKey       string        `yaml:"api_key"`
-	Models       []string      `yaml:"models"`
-	Weight       int           `yaml:"weight"`
-	Priority     int           `yaml:"priority"`
-	Timeout      time.Duration `yaml:"timeout"`
+	RPMLimit     int64             `yaml:"rpm_limit"`
+	TPMLimit     int64             `yaml:"tpm_limit"`
+	ModelMap     map[string]string `yaml:"model_map"`
+	ExtraHeaders map[string]string `yaml:"extra_headers"`
+	Name         string            `yaml:"name"`
+	ProviderType string            `yaml:"provider_type"`
+	BaseURL      string            `yaml:"base_url"`
+	APIKey       string            `yaml:"api_key"`
+	Models       []string          `yaml:"models"`
+	Weight       int               `yaml:"weight"`
+	Priority     int               `yaml:"priority"`
+	Timeout      time.Duration     `yaml:"timeout"`
 }
 
 func Load(path string) (*Config, error) {
@@ -183,13 +206,27 @@ func Load(path string) (*Config, error) {
 	}
 	defer f.Close()
 	dec := yaml.NewDecoder(f)
-	dec.KnownFields(true)
-	c := Defaults()
-	if err := dec.Decode(&c); err != nil {
+	var root yaml.Node
+	if err := dec.Decode(&root); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
 	if err := dec.Decode(new(any)); err != io.EOF {
 		return nil, errors.New("expected exactly one YAML document")
+	}
+	if err := expand(&root); err != nil {
+		return nil, err
+	}
+	// Re-encode the typed tree to keep KnownFields enforcement. Never include
+	// expanded values in decode errors (including unknown keys and type errors).
+	data, err := yaml.Marshal(&root)
+	if err != nil {
+		return nil, errors.New("cannot encode configuration")
+	}
+	dec = yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	c := Defaults()
+	if err := dec.Decode(&c); err != nil {
+		return nil, errors.New("invalid YAML configuration field or value")
 	}
 	if addr, ok := os.LookupEnv("FLUXGATE_LISTEN_ADDR"); ok {
 		c.Server.ListenAddr = addr
@@ -209,6 +246,9 @@ func validPort(s string) bool {
 }
 
 func (c Config) Validate() error {
+	if err := c.validateProduction(); err != nil {
+		return err
+	}
 	if err := c.Pprof.Validate(); err != nil {
 		return err
 	}
@@ -230,7 +270,7 @@ func (c Config) Validate() error {
 	}
 	host, port, err := net.SplitHostPort(c.Server.ListenAddr)
 	if err != nil || !validPort(port) || strings.ContainsAny(host, " \t\n/") {
-		return fmt.Errorf("server.listen_addr must be host:port with port 1..65535, got %q", c.Server.ListenAddr)
+		return errors.New("server.listen_addr must be host:port with port 1..65535")
 	}
 	switch strings.ToLower(c.Logging.Level) {
 	case "debug", "info", "warn", "error":
@@ -335,6 +375,9 @@ func (c Config) Validate() error {
 			return fmt.Errorf("upstreams[%d].name must be non-empty and unique", i)
 		}
 		seen[u.Name] = true
+		if err := u.validateOptions(); err != nil {
+			return fmt.Errorf("upstreams[%d]: %w", i, err)
+		}
 		if u.ProviderType != "openai" {
 			return fmt.Errorf("upstreams[%d].provider_type must be openai", i)
 		}

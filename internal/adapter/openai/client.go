@@ -21,8 +21,9 @@ import (
 )
 
 type Client struct {
+	upstream         config.UpstreamConfig
 	http             *http.Client
-	endpoint, apiKey string
+	endpoint         string
 	timeout          time.Duration
 	allowMockHeaders bool
 	unpooled         bool
@@ -55,10 +56,10 @@ func NewWithOptions(u config.UpstreamConfig, t config.TransportConfig, p config.
 			TLSHandshakeTimeout: t.DialTimeout,
 		}
 	}
-	return &Client{unpooled: opts.DisableBufferReuse,
+	return &Client{upstream: u, timeout: u.Timeout, unpooled: opts.DisableBufferReuse,
 		allowMockHeaders: p.AllowMockHeaders == nil || *p.AllowMockHeaders,
 		http:             &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		endpoint:         strings.TrimRight(u.BaseURL, "/") + "/chat/completions", apiKey: u.APIKey, timeout: u.Timeout,
+		endpoint:         strings.TrimRight(u.BaseURL, "/") + "/chat/completions",
 	}
 }
 
@@ -67,6 +68,7 @@ func (c *Client) CloseIdleConnections() { c.http.CloseIdleConnections() }
 func (c *Client) send(ctx context.Context, req *adapter.ChatRequest, stream bool) (io.ReadCloser, error) {
 	body := *req
 	body.Stream = stream
+	body.Model = c.upstream.UpstreamModel(req.Model)
 	payload, err := json.Marshal(&body)
 	if err != nil {
 		return nil, adapter.NewError(400, "invalid_request_error", "invalid_body", "Invalid request body")
@@ -79,8 +81,8 @@ func (c *Client) send(ctx context.Context, req *adapter.ChatRequest, stream bool
 	if stream {
 		r.Header.Set("Accept", "text/event-stream")
 	}
-	if c.apiKey != "" {
-		r.Header.Set("Authorization", "Bearer "+c.apiKey)
+	if c.upstream.APIKey != "" {
+		r.Header.Set("Authorization", "Bearer "+c.upstream.APIKey)
 	}
 	if id := req.Headers.Get("X-Request-ID"); id != "" {
 		r.Header.Set("X-Request-ID", id)
@@ -93,6 +95,9 @@ func (c *Client) send(ctx context.Context, req *adapter.ChatRequest, stream bool
 				}
 			}
 		}
+	}
+	for k, v := range c.upstream.ExtraHeaders {
+		r.Header.Set(k, v)
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(r.Header))
 	resp, err := c.http.Do(r)

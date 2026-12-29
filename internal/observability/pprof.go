@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"net"
 	"net/http"
@@ -18,12 +19,12 @@ type Admin struct {
 	err    error
 }
 
-func startAdmin(addr string, mux *http.ServeMux) (*Admin, error) {
+func startAdmin(addr string, mux *http.ServeMux, maxHeaderBytes int) (*Admin, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	a := &Admin{server: &http.Server{Addr: ln.Addr().String(), Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}, done: make(chan struct{})}
+	a := &Admin{server: &http.Server{Addr: ln.Addr().String(), MaxHeaderBytes: maxHeaderBytes, Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}, done: make(chan struct{})}
 	go func() {
 		defer close(a.done)
 		if err := a.server.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
@@ -51,17 +52,37 @@ func StartPprof(c config.PprofConfig) (*Admin, error) {
 	mux.HandleFunc("GET /debug/pprof/profile", pprof.Profile)
 	mux.HandleFunc("GET /debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("GET /debug/pprof/trace", pprof.Trace)
-	return startAdmin(net.JoinHostPort(host, port), mux)
+	return startAdmin(net.JoinHostPort(host, port), mux, 65536)
 }
 
 func StartMetrics(addr string, m *Registry) (*Admin, error) {
+	return StartProtectedMetrics(addr, m, "", 65536)
+}
+
+func (m *Registry) MetricsHandler(token string) http.Handler {
+	h := m.Handler()
+	if token == "" {
+		return h
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		v := r.Header.Values("Authorization")
+		if len(v) != 1 || subtle.ConstantTimeCompare([]byte(v[0]), []byte("Bearer "+token)) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func StartProtectedMetrics(addr string, m *Registry, token string, maxHeaderBytes int) (*Admin, error) {
 	if addr == "" {
 		return nil, nil
 	}
 	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", m.Handler())
+	mux.Handle("GET /metrics", m.MetricsHandler(token))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	return startAdmin(addr, mux)
+	return startAdmin(addr, mux, maxHeaderBytes)
 }
 
 func (a *Admin) Shutdown(ctx context.Context) error {

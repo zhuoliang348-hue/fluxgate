@@ -55,8 +55,42 @@ func readItem(row pgx.Row) (Item, error) {
 	return i, err
 }
 
+const activeSQL = `SELECT COALESCE(SUM(total_items - completed_items - failed_items - canceled_items), 0)
+ FROM batches WHERE tenant_id = $1 AND status IN ('queued','in_progress')`
+
+func (s *PGStore) CountActiveItems(ctx context.Context, tenantID string) (int64, error) {
+	var n int64
+	err := s.db.QueryRow(ctx, activeSQL, tenantID).Scan(&n)
+	return n, err
+}
+
 func (s *PGStore) insert(ctx context.Context, b Batch, items []Item) (Batch, error) {
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		// Serialize admission across gateways, including tenants without an
+		// account row. Recheck capacity inside the same transaction as INSERT.
+		if b.ActiveLimit > 0 {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 6))`, b.TenantID); err != nil {
+				return err
+			}
+			var active int64
+			if err := tx.QueryRow(ctx, activeSQL, b.TenantID).Scan(&active); err != nil {
+				return err
+			}
+			if active+int64(b.Total) > int64(b.ActiveLimit) {
+				if b.IdempotencyKey != "" {
+					old, err := readBatch(tx.QueryRow(ctx, batchSelect+` OR (tenant_id=$2 AND idempotency_key=$3)`, b.ID, b.TenantID, b.IdempotencyKey))
+					if err == nil {
+						b = old
+						return nil
+					}
+					if !errors.Is(err, ErrNotFound) {
+						return err
+					}
+				}
+				return ErrBacklog
+			}
+			b.ActiveLimit = 0
+		}
 		tag, err := tx.Exec(ctx, `INSERT INTO batches(batch_id,idempotency_key,tenant_id,key_id,status,priority,max_retries,
  total_items,webhook_url,webhook_status,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,
 			b.ID, b.IdempotencyKey, b.TenantID, b.KeyID, b.Status, b.Priority, b.MaxRetries, b.Total, b.WebhookURL, b.WebhookStatus, b.CreatedAt)

@@ -9,8 +9,8 @@ import (
 	"github.com/fluxgate/fluxgate/internal/observability"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -22,9 +22,25 @@ type Client struct {
 var _ ledger.Store = (*Client)(nil)
 
 func NewClient(addr string, timeout time.Duration) (*Client, error) {
+	return NewClientWithOptions(addr, timeout, ClientOptions{})
+}
+
+func NewClientWithOptions(addr string, timeout time.Duration, o ClientOptions) (*Client, error) {
+	creds, err := transportCredentials(o, false)
+	if err != nil {
+		return nil, err
+	}
 	bounded := func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
+		if o.AuthToken != "" {
+			md, _ := metadata.FromOutgoingContext(ctx)
+			if md == nil {
+				md = metadata.MD{}
+			}
+			md.Set("authorization", "Bearer "+o.AuthToken)
+			ctx = metadata.NewOutgoingContext(ctx, md)
+		}
 		err := invoke(ctx, method, req, reply, cc, opts...)
 		switch status.Code(err) {
 		case codes.NotFound:
@@ -36,7 +52,7 @@ func NewClient(addr string, timeout time.Duration) (*Client, error) {
 		}
 		return err
 	}
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()),
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(creds),
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 10 * time.Second}),
 		grpc.WithChainUnaryInterceptor(bounded, observability.UnaryClient))
 	if err != nil {
@@ -58,7 +74,31 @@ func (c *Client) ValidateAPIKey(ctx context.Context, hash string) (ledger.Key, e
 }
 
 func (c *Client) Reserve(ctx context.Context, id, tenant, key, model string, estimate int64) (ledger.Result, error) {
-	r, err := c.rpc.ReserveQuota(ctx, &pb.ReserveQuotaRequest{RequestId: id, TenantId: tenant, KeyId: key, Model: model, EstimatedMicros: estimate})
+	return c.ReserveWithTTL(ctx, id, tenant, key, model, estimate, 0)
+}
+
+func (c *Client) GetKeyPolicy(ctx context.Context, keyID string) (ledger.Key, error) {
+	r, err := c.rpc.GetKeyPolicy(ctx, &pb.GetKeyPolicyRequest{KeyId: keyID})
+	if err != nil {
+		return ledger.Key{}, err
+	}
+	if !r.Found {
+		return ledger.Key{}, ledger.ErrNotFound
+	}
+	return ledger.Key{TenantID: r.TenantId, KeyID: r.KeyId, RPMLimit: r.RpmLimit, TPMLimit: r.TpmLimit, AllowedModels: r.AllowedModels, Revoked: r.Revoked}, nil
+}
+
+func (c *Client) ExpireReservations(ctx context.Context, before time.Time, limit int) (int64, error) {
+	r, err := c.rpc.ExpireReservations(ctx, &pb.ExpireReservationsRequest{BeforeUnixMs: before.UnixMilli(), Limit: int64(limit)})
+	return r.GetExpired(), err
+}
+
+func (c *Client) ReserveWithTTL(ctx context.Context, id, tenant, key, model string, estimate int64, ttl time.Duration) (ledger.Result, error) {
+	var ms int64
+	if ttl > 0 {
+		ms = 1 + (ttl - 1).Milliseconds()
+	}
+	r, err := c.rpc.ReserveQuota(ctx, &pb.ReserveQuotaRequest{RequestId: id, TenantId: tenant, KeyId: key, Model: model, EstimatedMicros: estimate, TtlMs: ms})
 	if r.GetErrorCode() == "insufficient_quota" {
 		err = ledger.ErrInsufficientQuota
 	}
