@@ -225,9 +225,13 @@ func TestM7TopUpIdempotencyAndUsageStats(t *testing.T) {
 
 func TestM7AdminSecurity(t *testing.T) {
 	f := setup(t, false)
+	assets := map[string]string{"/admin/": "text/html", "/admin/app.css": "text/css", "/admin/app.js": "text/javascript"}
 	for _, path := range []string{"/admin", "/admin/", "/admin/app.css", "/admin/app.js", "/admin/v1/keys", "/admin/v1/unknown"} {
 		for _, key := range []string{"", rand.Text()} {
 			w := f.request("GET", path, "", key)
+			if typ := assets[path]; typ != "" && w.Header().Get("Content-Type") != typ+"; charset=utf-8" {
+				t.Fatal(path, w.Header().Get("Content-Type"))
+			}
 			for _, h := range []string{"Content-Security-Policy", "Cache-Control", "Referrer-Policy", "X-Frame-Options", "X-Content-Type-Options"} {
 				if w.Header().Get(h) == "" {
 					t.Fatal(path, h)

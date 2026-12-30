@@ -230,7 +230,7 @@ HTTP client → Trace → Request ID → Access log → Panic recovery → optio
 - `base_url` 应包含 API 前缀，如 `https://example.com/v1`。适配器追加 `/chat/completions`。
 - 同一模型优先使用 `priority` 最小的健康组，同组候选全部不可用或已尝试后才降级。`weight` 须为正整数。
 - `timeout` 覆盖一次请求的完整上游生命周期，含读流。`shutdown_drain_timeout` 到期后强制关闭剩余连接。
-- `allinone` 将上游限定为内嵌 Mock，清空上游密钥并使用 `mock-gpt`。可用 `-mock-addr 127.0.0.1:0` 自动分配 Mock 端口。接入真实服务请使用 `gateway`。示例默认仅监听本机。
+- `allinone` 保留全部上游。默认仅为名为 `local-mock` 的条目启动内嵌 Mock。使用[双厂商配置](configs/gateway.live.example.yaml)时，显式传入 `-mock-addr 127.0.0.1:0` 可额外添加本地 Mock，`-mock-addr=` 则禁用内嵌监听。真实模型请求可能产生费用，余额查询和官网充值入口见 [M8 验收记录](docs/M8-acceptance.md)。
 
 ### 路由、故障转移与熔断
 

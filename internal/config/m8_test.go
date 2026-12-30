@@ -13,6 +13,7 @@ import (
 
 func TestM8SeedReferences(t *testing.T) {
 	id, secret := rand.Text(), rand.Text()
+	t.Setenv("M8_API_KEY", rand.Text())
 	t.Setenv("M8_ID", id)
 	t.Setenv("M8_SECRET", secret)
 	raw, err := os.ReadFile("../../configs/gateway.example.yaml")
@@ -20,7 +21,7 @@ func TestM8SeedReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(t.TempDir(), "m8.yaml")
-	cfg := strings.Replace(string(raw), `api_key: ""`, `api_key: ""
+	cfg := strings.Replace(string(raw), `api_key: ""`, `api_key: "${M8_API_KEY}"
     billing_access_key_id: "${M8_ID}"
     billing_access_key_secret: "${M8_SECRET}"`, 1)
 	if err = os.WriteFile(file, []byte(cfg), 0600); err != nil {
@@ -37,7 +38,14 @@ func TestM8SeedReferences(t *testing.T) {
 	if safe.BillingAccessKeyIdRef != "[REDACTED]" || safe.BillingAccessKeySecretRef != "[REDACTED]" {
 		t.Fatal("redaction")
 	}
+	if c.UpstreamSeeds()[0].ApiKeyRef != "${M8_API_KEY}" {
+		t.Fatal("missing API key reference")
+	}
+	c.ClearUpstreamAPIKey(0)
 	seed := c.UpstreamSeeds()[0]
+	if c.Upstreams[0].APIKey != "" || seed.ApiKeyRef != "" {
+		t.Fatal("cleared API key restored by seeding")
+	}
 	if seed.BillingAccessKeyIdRef != "${M8_ID}" || seed.BillingAccessKeySecretRef != "${M8_SECRET}" || strings.Contains(seed.String(), secret) || strings.Contains(seed.String(), id) {
 		t.Fatal("plaintext seed")
 	}
@@ -58,6 +66,8 @@ func TestM8SeedReferences(t *testing.T) {
 func TestM8BillingDefaults(t *testing.T) {
 	t.Setenv("DEEPSEEK_API_KEY", "test")
 	t.Setenv("DASHSCOPE_API_KEY", "test")
+	t.Setenv("ALIYUN_BSS_ACCESS_KEY_ID", "")
+	t.Setenv("ALIYUN_BSS_ACCESS_KEY_SECRET", "")
 	c, err := Load("../../configs/gateway.live.example.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -74,5 +84,44 @@ func TestM8BillingDefaults(t *testing.T) {
 		if c.Validate() == nil {
 			t.Fatal(bad)
 		}
+	}
+}
+
+func TestM81OptionalBillingCredentials(t *testing.T) {
+	t.Setenv("DEEPSEEK_API_KEY", rand.Text())
+	t.Setenv("DASHSCOPE_API_KEY", rand.Text())
+	const idEnv, secretEnv = "ALIYUN_BSS_ACCESS_KEY_ID", "ALIYUN_BSS_ACCESS_KEY_SECRET"
+	for _, tc := range []struct{ name, id, secret string }{
+		{"absent", "", ""},
+		{"configured", rand.Text(), rand.Text()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(idEnv, tc.id)
+			t.Setenv(secretEnv, tc.secret)
+			if tc.id == "" {
+				for _, name := range []string{idEnv, secretEnv} {
+					if err := os.Unsetenv(name); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			cfg, err := Load("../../configs/gateway.live.example.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			u := cfg.Upstreams[1]
+			if u.Name != "dashscope" || u.BalanceProvider() != "aliyun_bss" || u.BillingAccessKeyID != tc.id || u.BillingAccessKeySecret != tc.secret {
+				t.Fatal("unexpected DashScope billing configuration")
+			}
+			seeds := cfg.UpstreamSeeds()
+			if cfg.Upstreams[0].APIKey != os.Getenv("DEEPSEEK_API_KEY") || u.APIKey != os.Getenv("DASHSCOPE_API_KEY") ||
+				seeds[0].ApiKeyRef != "${DEEPSEEK_API_KEY}" || seeds[1].ApiKeyRef != "${DASHSCOPE_API_KEY}" {
+				t.Fatal("incorrect inference credentials or references")
+			}
+			seed := seeds[1]
+			if seed.BillingAccessKeyIdRef != "${ALIYUN_BSS_ACCESS_KEY_ID:-}" || seed.BillingAccessKeySecretRef != "${ALIYUN_BSS_ACCESS_KEY_SECRET:-}" {
+				t.Fatal("optional billing references lost")
+			}
+		})
 	}
 }

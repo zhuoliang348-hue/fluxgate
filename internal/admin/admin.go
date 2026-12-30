@@ -97,7 +97,8 @@ func New(token string, store ledger.AdminStore, hooks Hooks) http.Handler {
 				name += "index.html"
 			}
 			data, _ := ui.ReadFile(name)
-			h.Set("Content-Type", map[string]string{"ui/index.html": "text/html; charset=utf-8", "ui/app.css": "text/css", "ui/app.js": "text/javascript"}[name])
+			mediaType := map[string]string{"ui/index.html": "text/html", "ui/app.css": "text/css", "ui/app.js": "text/javascript"}[name]
+			h.Set("Content-Type", mediaType+"; charset=utf-8")
 			_, _ = w.Write(data)
 			return
 		}

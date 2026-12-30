@@ -14,8 +14,9 @@ import (
 	"go.uber.org/goleak"
 )
 
-func TestM7AdminDemo(t *testing.T) {
-	defer goleak.VerifyNone(t)
+func startAdminDemo(t *testing.T, args ...string) func(method, route string) string {
+	t.Helper()
+	t.Cleanup(func() { goleak.VerifyNone(t) })
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -29,19 +30,19 @@ func TestM7AdminDemo(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- AllInOne(ctx, []string{"-config", example, "-mock-addr", "127.0.0.1:0", "-admin-token", token})
+		done <- AllInOne(ctx, append(args, "-admin-token", token))
 	}()
-	defer func() {
+	t.Cleanup(func() {
 		cancel()
 		if err := <-done; err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	client := &http.Client{Timeout: 2 * time.Second}
-	defer client.CloseIdleConnections()
-	get := func(route string) string {
+	t.Cleanup(client.CloseIdleConnections)
+	return func(method, route string) string {
 		t.Helper()
-		req, _ := http.NewRequest("GET", "http://"+addr+"/admin/"+route, nil)
+		req, _ := http.NewRequest(method, "http://"+addr+"/admin/"+route, nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		for deadline := time.Now().Add(5 * time.Second); ; {
 			res, err := client.Do(req)
@@ -60,6 +61,11 @@ func TestM7AdminDemo(t *testing.T) {
 			return string(data)
 		}
 	}
+}
+
+func TestM7AdminDemo(t *testing.T) {
+	request := startAdminDemo(t, "-config", example, "-mock-addr", "127.0.0.1:0")
+	get := func(route string) string { return request("GET", route) }
 	if !strings.Contains(get(""), "FluxGate") || !strings.Contains(get("app.js"), "sessionStorage") || !strings.Contains(get("app.css"), "dialog") {
 		t.Fatal("embedded assets unavailable")
 	}
@@ -69,7 +75,7 @@ func TestM7AdminDemo(t *testing.T) {
 			Balance int64  `json:"balance_micros"`
 		} `json:"tenants"`
 	}
-	if err = json.Unmarshal([]byte(get("v1/tenants")), &data); err != nil || len(data.Tenants) != 1 || data.Tenants[0].ID != "demo" || data.Tenants[0].Balance != 10000000 {
+	if err := json.Unmarshal([]byte(get("v1/tenants")), &data); err != nil || len(data.Tenants) != 1 || data.Tenants[0].ID != "demo" || data.Tenants[0].Balance != 10000000 {
 		t.Fatal(data, err)
 	}
 	if !strings.Contains(get("v1/upstreams"), "mock-gpt") {

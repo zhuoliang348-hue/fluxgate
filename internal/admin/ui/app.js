@@ -26,7 +26,8 @@ const num = (label,name,v=0,min=0,max=10000000000) =>
   field(label,name,v,`type="number" min="${min}" max="${max}" required step="1"`);
 const view = $("#view"), login = $("#login"), editor = $("#editor");
 let page = "upstreams", tenant = "", period = "24h", rows = [], revision = 0, timer;
-let refreshingBalances = false, usageUntil = 0, upstreamUsage = [];
+let refreshingBalances = false, usageUntil = 0, upstreamUsage = [], tenantProviders = [];
+const showsBalances = () => page==="upstreams" || page==="tenants";
 const sessionKey = "fluxgate.admin";
 function notice(message) {
   const toast = $("#toast");
@@ -43,6 +44,7 @@ function logout() {
   view.replaceChildren();
   rows = [];
   upstreamUsage = [];
+  tenantProviders = [];
   usageUntil = 0;
   tenant = "";
   $("#state").textContent = "未登录";
@@ -64,12 +66,12 @@ async function api(route, method="GET", body, token=sessionStorage.getItem(sessi
   })[res.status] || "请求失败 · HTTP "+res.status);
   return res.json();
 }
-function rechargeLink(raw) {
-  if (!/^https?:\/\//i.test(raw || "")) return "";
+function rechargeLink(raw, label="去官网充值 ↗") {
+  if (typeof raw!=="string" || !/^https?:\/\/[^/]/i.test(raw) || /[\\\s\x00-\x1f\x7f]/.test(raw)) return "";
   try {
     const url = new URL(raw);
-    if (!url.hostname || url.username || url.password) return "";
-    return `<a class="recharge" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">去官方充值 ↗</a>`;
+    if (!url.hostname || url.username || url.password || url.port==="0") return "";
+    return `<a class="recharge" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
   } catch { return ""; }
 }
 const balanceAmount = n => Number(n || 0).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:6});
@@ -86,18 +88,25 @@ function balanceCell(s) {
     const parts = s.provider==="aliyun_bss"
       ? "现金 "+balanceAmount(d.cash_balance)+" · 信用额度 "+balanceAmount(d.credit_amount)
       : "赠送 "+balanceAmount(d.granted_balance)+" · 充值 "+balanceAmount(d.topped_up_balance);
-    return `<span class="sub">${esc(d.currency)} · ${parts}</span>`;
+    return `<span class="sub">${esc(d.currency)} · ${esc(parts)}</span>`;
   }).join("");
-  return `<strong class="amount">${balanceAmount(s.balance)} ${esc(s.currency)}</strong>` +
+  return `<strong class="amount">${esc(balanceAmount(s.balance))} ${esc(s.currency)}</strong>` +
     (s.low_balance ? badge("低余额预警","bad") : "") + detail;
 }
+function providerBalance(u) {
+  if (u.billing_provider==="none") return badge("监控已关闭");
+  if (u.topup_url && u.balance?.status==="unsupported") return badge("未配置余额监控");
+  return balanceCell(u.balance);
+}
+const lastProbe = u => u.balance?.checked_at_unix_ms ? esc(date(u.balance.checked_at_unix_ms)) : "—";
+const refreshButton = () => btn("balances",refreshingBalances?"余额查询中…":"刷新厂商余额");
 function providerTable() {
   const usage = new Map(upstreamUsage.map(m=>[m.upstream,m]));
   return table(["上游","厂商真实余额","网关累计消耗 · USD","上次探测","充值入口"],rows.map(u=>{
-    const m=usage.get(u.name) || {}, s=u.balance;
-    return [`<b>${esc(u.name)}</b>`,u.billing_provider==="none" ? badge("监控已关闭") : balanceCell(s),
+    const m=usage.get(u.name) || {};
+    return [`<b>${esc(u.name)}</b>`,providerBalance(u),
       `<b>${money(m.cost_micros)}</b><span class="sub">${count(m.requests)} 请求 · ${count(m.total_tokens)} Token</span>`,
-      s?.checked_at_unix_ms ? date(s.checked_at_unix_ms) : "—",rechargeLink(u.topup_url) || "—"];
+      lastProbe(u),rechargeLink(u.topup_url) || "—"];
   }));
 }
 function upstreamView(data) {
@@ -107,7 +116,7 @@ function upstreamView(data) {
   return cards([["逻辑模型",new Set(active.flatMap(u=>u.models)).size],["启用上游",active.length+" / "+rows.length],
     ["熔断中",active.filter(u=>u.breaker_state==="open").length],["生效版本",data.version ? "v"+data.version : "YAML"]]) +
     toolbar("<h3>厂商余额与用量</h3><small>账户余额按原币种显示，网关费用为估算值</small>",
-      btn("balances",refreshingBalances?"余额查询中…":"刷新厂商余额")) + providerTable() +
+      refreshButton()) + providerTable() +
     toolbar("<h3>路由配置</h3><small>每 5 秒刷新健康状态</small>",btn("reload","同步重载")+btn("add","＋ 新增上游","","primary")) +
     table(["上游 / 地址","健康状态","EWMA","逻辑模型 → 上游模型","权重 / 优先级","RPM / TPM","操作"],rows.map((u,i)=>[
       `<b>${esc(u.name)}</b><span class="sub">${esc(u.base_url)}</span>`,
@@ -128,9 +137,24 @@ function keysView(data,filter) {
       date(k.created_at_unix_ms),btn("editKey","编辑",i)+btn("revoke",k.revoked?"恢复":"吊销",i,k.revoked?"":"danger")
     ]));
 }
+function providerCards() {
+  const items = tenantProviders.map(u=>{
+    const link = rechargeLink(u.topup_url);
+    const provider = u.balance?.provider || u.billing_provider;
+    if (!link && (!provider || provider==="none" || provider==="auto")) return "";
+    return `<article class="panel">
+      <div class="provider-row"><b>${esc(u.name)}</b>${link}</div>
+      <div>${providerBalance(u)}</div><small>上次探测 · ${lastProbe(u)}</small>
+    </article>`;
+  }).join("");
+  return items || '<small>暂无开启余额监控或配置官网充值链接的上游。</small>';
+}
 function tenantsView(data) {
   rows = data.tenants;
-  return toolbar("<h3>租户账户</h3>","<small>1 USD = 1,000,000 µUSD</small>")+
+  return toolbar("<h3>厂商真实余额与官网充值</h3>",refreshButton())+
+    '<p>厂商账户余额按原币种显示，实际付款请前往官网收银台。下方租户充值仅增加网关内部预算。</p>'+
+    `<div id="provider-cards">${providerCards()}</div>`+
+    toolbar("<h3>租户账户</h3>","<small>1 USD = 1,000,000 µUSD</small>")+
     table(["租户","可用余额","冻结预扣","累计结算","用量事件","活跃密钥","操作"],rows.map((t,i)=>[
       esc(t.tenant_id),usd(t.balance_micros),usd(t.reserved_micros),usd(t.total_settled_micros),
       count(t.usage_event_count),count(t.active_key_count),btn("credit","充值",i,"primary")+btn("history","充值流水",i)
@@ -164,21 +188,32 @@ function usageView(data,filter) {
     toolbar("<h3>按上游厂商统计</h3>","")+breakdown("上游",data.by_upstream,"upstream");
 }
 async function refresh(automatic=false, result=null) {
+  // Poll provider snapshots without repeating the tenant ledger aggregation.
+  if (automatic && page==="tenants") {
+    const container = $("#provider-cards"), id = revision;
+    if (!container) return;
+    const providers = await api("upstreams");
+    if (id!==revision || editor.open || !container.isConnected) return;
+    tenantProviders = providers.upstreams;
+    container.innerHTML = providerCards();
+    return;
+  }
   const id = ++revision;
   const route = {keys:"keys?tenant_id="+path(tenant),usage:"usage/stats?window="+period+"&tenant_id="+path(tenant)}[page] || page;
   const filtered = page==="keys" || page==="usage";
   // Keep the five-second health updates independent of full ledger scans.
   const needUsage = page==="upstreams" && (!automatic || Date.now()>=usageUntil);
-  const [data,accounts,usage] = await Promise.all([api(route),filtered ? api("tenants") : null,
-    needUsage ? result || api("upstreams/balances") : null]);
+  const [data,accounts,usage,providers] = await Promise.all([api(route),filtered ? api("tenants") : null,
+    needUsage ? result || api("upstreams/balances") : null, page==="tenants" ? api("upstreams") : null]);
   if (id!==revision || !sessionStorage.getItem(sessionKey)) return;
+  if (providers) tenantProviders = providers.upstreams;
   if (usage) {
     upstreamUsage = usage.by_upstream;
     usageUntil = Date.now()+60000;
   }
   const filter = filtered ? dropdown("tenant","租户",[["","全部租户"],...accounts.tenants.map(t=>[t.tenant_id,t.tenant_id])],tenant) : "";
   view.innerHTML = ({upstreams:upstreamView,keys:keysView,tenants:tenantsView,usage:usageView})[page](data,filter);
-  if (page==="upstreams") $('[data-act="balances"]').disabled=refreshingBalances;
+  if (showsBalances()) $('[data-act="balances"]').disabled=refreshingBalances;
   $("#updated").textContent = "更新于 "+new Date().toLocaleTimeString("zh-CN",{hour12:false});
   $("#state").textContent = "已连接";
   $("#state").className = "online";
@@ -191,10 +226,10 @@ function selectPage(button) {
   view.replaceChildren();
   if (sessionStorage.getItem(sessionKey)) load();
 }
-function modal(title,content,submit,label="保存") {
+function modal(title,content,submit,label="保存",footer="") {
   editor.innerHTML = `<form autocomplete="off"><h2 id="editor-title">${esc(title)}</h2>${content}
     <div role="alert"></div><div class="actions">${btn("close",submit?"取消":"关闭")}
-    ${submit?`<button class="primary">${label}</button>`:""}</div></form>`;
+    ${submit?`<button class="primary">${label}</button>`:""}</div></form>${footer}`;
   if (!editor.open) editor.showModal();
   const form = editor.querySelector("form");
   form.onsubmit = async e => {
@@ -287,11 +322,18 @@ function uuid() {
 }
 function credit(t) {
   const id=uuid();
-  modal("充值 · "+t.tenant_id,num("充值金额 · µUSD","amount",1000000,1,Number.MAX_SAFE_INTEGER)+
+  const links = tenantProviders.map(u=>{
+    const link = rechargeLink(u.topup_url,"去 "+u.name+" 官网充值 ↗");
+    return link ? `<div class="provider-row">${link}<div>${providerBalance(u)}</div></div>` : "";
+  }).join("");
+  const footer = `<section class="provider-links"><h3>厂商官网充值入口</h3>
+    <p>上方表单仅增加该租户的网关内部预算。给 DeepSeek、阿里云等账户充值，请点下方入口前往官网。</p>
+    ${links || "<small>暂无可用的官网充值入口。</small>"}</section>`;
+  modal("充值 · "+t.tenant_id,num("内部预算充值金额 · µUSD","amount",1000000,1,Number.MAX_SAFE_INTEGER)+
     field("备注","note")+field("充值编号 · 重试沿用此编号","id",id,"readonly"),async v=>{
     const data=await api("tenants/"+path(t.tenant_id)+"/topup","POST",{topup_id:id,amount_micros:+v.amount,note:v.note});
     return ()=>notice((data.applied?"已入账":"已处理，未重复入账")+" · 余额 "+money(data.balance_micros));
-  },"确认充值");
+  },"确认充值",footer);
 }
 view.onchange=e=>{
   if (e.target.id==="tenant") tenant=e.target.value;
@@ -318,7 +360,7 @@ view.onclick=async e=>{
           const current=$('[data-act="balances"]');
           if (current) {current.disabled=false; current.textContent="刷新厂商余额";}
         }
-        if (token===sessionStorage.getItem(sessionKey) && page==="upstreams") await refresh(false,result);
+        if (token===sessionStorage.getItem(sessionKey) && showsBalances()) await refresh(false,result);
         return;
       }
       case "reload":await api("upstreams/reload","POST");break;
@@ -365,7 +407,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>selectPage(b));
 selectPage($("nav button"));
 if (!sessionStorage.getItem(sessionKey)) logout();
 setInterval(()=>{
-  if (!document.hidden && !refreshingBalances && page==="upstreams" && !editor.open && !login.open && sessionStorage.getItem(sessionKey)) {
+  if (!document.hidden && !refreshingBalances && showsBalances() && !editor.open && !login.open && sessionStorage.getItem(sessionKey)) {
     refresh(true).catch(e=>notice(e.message));
   }
 },5000);

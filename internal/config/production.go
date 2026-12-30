@@ -212,6 +212,17 @@ func (c *Config) rememberRefs(source []secretRefs) {
 	}
 }
 
+// ClearUpstreamAPIKey also drops the saved reference so a reload cannot
+// restore a credential after switching the upstream to a local listener.
+func (c *Config) ClearUpstreamAPIKey(index int) {
+	u := &c.Upstreams[index]
+	u.APIKey = ""
+	if refs, ok := c.seedRefs[u.Name]; ok {
+		refs.APIKey = ""
+		c.seedRefs[u.Name] = refs
+	}
+}
+
 // UpstreamSeeds keeps references in the control store. Each replica resolves
 // them locally, including after a restart or a credential rotation.
 func (c Config) UpstreamSeeds() []*pb.UpstreamRecord {

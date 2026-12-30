@@ -36,8 +36,8 @@ upstreams:
     base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
     api_key: "${DASHSCOPE_API_KEY}"
     # Optional read-only RAM credentials for bss:QueryAccountBalance (both required together).
-    # billing_access_key_id: "${ALIYUN_BSS_ACCESS_KEY_ID}"
-    # billing_access_key_secret: "${ALIYUN_BSS_ACCESS_KEY_SECRET}"
+    billing_access_key_id: "${ALIYUN_BSS_ACCESS_KEY_ID:-}"
+    billing_access_key_secret: "${ALIYUN_BSS_ACCESS_KEY_SECRET:-}"
     # low_balance_threshold: 20
     models: [chat-default, qwen-plus]
     model_map: {chat-default: qwen-plus}

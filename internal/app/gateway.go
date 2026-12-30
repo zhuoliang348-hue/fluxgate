@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -57,11 +58,20 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 	var mockAddr, adminToken string
 	if demo {
 		flags.StringVar(&adminToken, "admin-token", "", "enable the local console and API key authentication")
-		flags.StringVar(&mockAddr, "mock-addr", "127.0.0.1:9090", "embedded mock listener")
+		flags.StringVar(&mockAddr, "mock-addr", "127.0.0.1:9090", "embedded local-mock listener (empty disables, explicit address adds if absent)")
 	}
 	if err := ParseFlags(flags, args); err != nil {
 		return err
 	}
+	var configSet, mockSet bool
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "config":
+			configSet = true
+		case "mock-addr":
+			mockSet = true
+		}
+	})
 	cfg, err := config.Load(*path)
 	if err != nil {
 		return err
@@ -74,18 +84,29 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 	}
 	log := observability.NewLogger(os.Stdout, cfg.Logging)
 	exited := make(chan error, 2)
-	if demo {
+	mockIndex := slices.IndexFunc(cfg.Upstreams, func(u config.UpstreamConfig) bool { return u.Name == "local-mock" })
+	if mockIndex < 0 && !mockSet {
+		mockAddr = ""
+		if demo && configSet {
+			log.Info("using configured upstreams without embedded mock")
+		}
+	}
+	if mockAddr != "" {
 		ln, err := net.Listen("tcp", mockAddr)
 		if err != nil {
 			return err
 		}
 		mock := mockllm.DefaultConfig()
-		u := &cfg.Upstreams[0]
+		if mockIndex < 0 {
+			mockIndex = len(cfg.Upstreams)
+			cfg.Upstreams = append(cfg.Upstreams, config.UpstreamConfig{
+				Name: "local-mock", ProviderType: "openai", Weight: 1, Timeout: 2 * time.Minute,
+			})
+		}
+		u := &cfg.Upstreams[mockIndex]
 		u.BaseURL = "http://" + ln.Addr().String() + "/v1"
-		u.APIKey = ""
-		u.Enabled = nil
+		cfg.ClearUpstreamAPIKey(mockIndex)
 		u.Models = mock.Models
-		cfg.Upstreams = cfg.Upstreams[:1]
 		srv := &http.Server{Handler: mockllm.New(mock), ReadHeaderTimeout: 5 * time.Second}
 		defer srv.Close() // keep the upstream alive throughout the gateway drain
 		go func() { exited <- srv.Serve(ln) }()
@@ -118,7 +139,10 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 			if err := store.SeedTenant("demo", 10_000_000); err != nil {
 				return err
 			}
-			if _, err := store.UpsertUpstream(ctx, &pb.UpsertUpstreamRequest{Upstream: cfg.Upstreams[0].Record()}); err != nil {
+			// Validate and publish the full topology in one mutation, even when
+			// the first configured upstream is disabled.
+			seeds := cfg.UpstreamSeeds()
+			if _, err := store.UpsertUpstream(ctx, &pb.UpsertUpstreamRequest{Upstream: seeds[0], SeedIfEmpty: seeds[1:]}); err != nil {
 				return err
 			}
 		}
@@ -135,7 +159,7 @@ func gateway(ctx context.Context, args []string, demo bool) error {
 	}
 	go func() { exited <- gateway.Serve(ln) }()
 	log.Info("gateway listening", "addr", ln.Addr().String())
-	if demo && !cfg.Auth.Enabled {
+	if mockAddr != "" && !cfg.Auth.Enabled {
 		fmt.Printf("curl -N http://%s/v1/chat/completions -H 'Content-Type: application/json' -d '%s'\n", ln.Addr(), `{"model":"mock-gpt","messages":[{"role":"user","content":"hello"}],"stream":true}`)
 	}
 	select {
