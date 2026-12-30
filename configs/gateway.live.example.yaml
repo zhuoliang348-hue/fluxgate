@@ -17,11 +17,13 @@ transport:
 proxy: {allow_mock_headers: false}
 cache: {enabled: false}
 routing: {strategy: ewma, max_attempts: 2}
+# upstream_billing: {poll_interval: 5m, timeout: 10s, cache_ttl: 60s}
 upstreams:
   - name: deepseek
     provider_type: openai
     base_url: https://api.deepseek.com/v1
     api_key: "${DEEPSEEK_API_KEY}"
+    # low_balance_threshold: 10  # Native currency. Zero alerts only on exhaustion or unavailability.
     models: [chat-default, deepseek-reasoner]
     # The reasoner alias uses the current API. Send thinking.type=enabled.
     model_map: {chat-default: deepseek-flash, deepseek-reasoner: deepseek-flash}
@@ -33,6 +35,10 @@ upstreams:
     provider_type: openai
     base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
     api_key: "${DASHSCOPE_API_KEY}"
+    # Optional read-only RAM credentials for bss:QueryAccountBalance (both required together).
+    # billing_access_key_id: "${ALIYUN_BSS_ACCESS_KEY_ID}"
+    # billing_access_key_secret: "${ALIYUN_BSS_ACCESS_KEY_SECRET}"
+    # low_balance_threshold: 20
     models: [chat-default, qwen-plus]
     model_map: {chat-default: qwen-plus}
     priority: 1

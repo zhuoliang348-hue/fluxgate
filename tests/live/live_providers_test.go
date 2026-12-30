@@ -18,10 +18,44 @@ import (
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/auth"
+	"github.com/fluxgate/fluxgate/internal/billingprobe"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
 	"github.com/fluxgate/fluxgate/internal/proxy"
 )
+
+func TestLiveDeepSeekBalance(t *testing.T) {
+	key := os.Getenv("DEEPSEEK_API_KEY")
+	if key == "" {
+		t.Skip("set DEEPSEEK_API_KEY to query the DeepSeek account balance")
+	}
+	checkLiveBalance(t, config.UpstreamConfig{Name: "deepseek", BaseURL: "https://api.deepseek.com/v1", APIKey: key})
+}
+
+func TestLiveAliyunBSSBalance(t *testing.T) {
+	id, secret := os.Getenv("ALIYUN_BSS_ACCESS_KEY_ID"), os.Getenv("ALIYUN_BSS_ACCESS_KEY_SECRET")
+	if id == "" || secret == "" {
+		t.Skip("set ALIYUN_BSS_ACCESS_KEY_ID and ALIYUN_BSS_ACCESS_KEY_SECRET for QueryAccountBalance")
+	}
+	checkLiveBalance(t, config.UpstreamConfig{Name: "aliyun", BillingProvider: "aliyun_bss", BillingAccessKeyID: id, BillingAccessKeySecret: secret})
+}
+
+func checkLiveBalance(t *testing.T, u config.UpstreamConfig) {
+	t.Helper()
+	m := billingprobe.NewMonitor(billingprobe.Options{Timeout: 15 * time.Second})
+	defer m.Wait()
+	m.UpdateUpstreams([]config.UpstreamConfig{u})
+	s := m.Refresh(t.Context(), true)[0]
+	if s.Status != billingprobe.StatusOK || s.Currency == "" || s.CheckedAtUnixMS <= 0 {
+		t.Fatalf("%s balance check failed (%s, %s)", u.Name, s.Status, s.Error)
+	}
+	for _, d := range s.Details {
+		if d.Currency == s.Currency && d.TotalBalance == s.Balance {
+			return
+		}
+	}
+	t.Fatal("primary balance and currency not present in provider details")
+}
 
 func TestDeepSeek(t *testing.T) {
 	if os.Getenv("DEEPSEEK_API_KEY") == "" {

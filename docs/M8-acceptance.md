@@ -1,0 +1,120 @@
+# FluxGate M8 验收记录
+
+2026-12-30 在基线 `b64b843` 上验证。构建、静态检查、全量竞态回归和本地 CI 集成筛选均通过。23 个受检包的覆盖率均高于 85%。真实 DeepSeek 余额接口通过，阿里云 BSS 因缺少只读凭据跳过实网验证。
+
+## 使用与统计口径
+
+在控制台的「模型与上游」页查看厂商余额、探测时间和网关累计消耗。点「刷新厂商余额」发起一次强制查询。「去官方充值」在新标签页打开厂商页面，网关不会发起支付或变更租户额度。
+
+- 厂商余额反映整个厂商账户，可能由多个应用共享。DeepSeek 多币种优先显示 CNY，其次显示第一项。阿里云使用 `AvailableAmount`，并显示现金与信用额度。阈值按主展示币种计算。
+- 网关统计取已落账的 `usage_events`，异步写入可能造成短暂延迟。按 `upstream` 分组，费用按微美元累计，1 USD = 1,000,000 微美元。按费用降序、请求数降序、上游名称升序排列。状态码 200 至 399 算成功。平均 TTFT 以总时长除以请求数，包含零值。统计保留事件的原始归属，包括缓存等特殊值，不做汇率换算或账户余额对账。
+- 页面每 5 秒读取路由健康状态和缓存余额，累计用量每分钟自动更新。读缓存不调用厂商。定时探测默认每 5 分钟运行一次，启用轮询时启动后异步首查。`poll_interval: 0s` 关闭定时轮询，仍可手动刷新或通过热更新触发检查。
+
+完整示例见 [gateway.live.example.yaml](../configs/gateway.live.example.yaml)。默认只需 `DEEPSEEK_API_KEY` 和 `DASHSCOPE_API_KEY`。可将以下全局配置加入现有 YAML。
+
+```yaml
+upstream_billing:
+  poll_interval: 5m
+  timeout: 10s
+  cache_ttl: 60s
+```
+
+`billing_provider` 支持自动识别、`deepseek`、`aliyun_bss` 和 `none`。自动识别只对持有推理密钥的 DeepSeek 子域和 DashScope 的阿里云域名生效。其他地址不会触发外部余额请求。阿里云仅需授权只读操作 `bss:QueryAccountBalance`，可在对应上游条目中加入以下字段。
+
+```yaml
+billing_provider: aliyun_bss
+billing_access_key_id: "${ALIYUN_BSS_ACCESS_KEY_ID}"
+billing_access_key_secret: "${ALIYUN_BSS_ACCESS_KEY_SECRET}"
+low_balance_threshold: 20
+```
+
+私有控制面和各配置消费端应使用相同的凭据引用。首次写库保留原始环境变量表达式。直接填写字面凭据会原样持久化，推荐使用引用。仅将 `billing_endpoint` 指向受信任的余额接口，生产环境使用 HTTPS。探测禁止跟随重定向，响应体上限 64 KiB。`topup_url` 只允许 HTTP(S) 链接。留空时使用 [DeepSeek 官方充值](https://platform.deepseek.com/top_up) 或 [阿里云官方充值](https://account.aliyun.com/billing/recharge.htm)。
+
+## API 与指标
+
+管理接口沿用 Bearer 鉴权和安全响应头。余额错误只返回固定标识，不返回凭据、签名或原始响应体。
+
+| 方法与路径 | 行为 |
+| --- | --- |
+| `GET /admin/v1/upstreams` | 返回当前余额快照、监控配置、凭据存在标记及有效充值链接 |
+| `PUT /admin/v1/upstreams/{name}` | 完整更新上游。`keep_existing_billing_credentials: true` 保留原 AK/SK。修改权重、阈值或链接可复用原余额，变更探测目标或凭据会失效旧结果 |
+| `GET /admin/v1/upstreams/balances` | 读取缓存的 `balances` 与账本累计 `by_upstream` |
+| `POST /admin/v1/upstreams/balances/refresh` | 忽略缓存时效，相同上游的并发调用共享一次探测，返回最新余额与累计用量 |
+| `GET /admin/v1/usage/stats?upstream=deepseek` | 按上游名称筛选，支持与原时间、租户、模型条件组合，作用于汇总、趋势、模型和上游四部分 |
+
+五项 Gauge 均以 `upstream`、`provider` 为标签。只读取本地快照。未配置、不支持或尚未探测的上游不产生时间序列，删除上游后下一次抓取即移除旧序列。
+
+| 指标 | 输出条件与含义 |
+| --- | --- |
+| `fluxgate_upstream_balance` | 成功且币种非空时输出原币余额，增加 `currency` 标签 |
+| `fluxgate_upstream_balance_available` | 成功且可用为 1，不可用或失败为 0 |
+| `fluxgate_upstream_low_balance` | 仅成功时输出。不可用、余额不大于零、余额低于正阈值任一成立为 1。余额等于正阈值且可用时为 0 |
+| `fluxgate_upstream_balance_scrape_success` | 成功为 1，错误为 0 |
+| `fluxgate_upstream_balance_last_check_timestamp_seconds` | 成功或失败的最近一次检查时间，单位为 Unix 秒 |
+
+Prometheus 可用 `fluxgate_upstream_low_balance == 1` 触发低余额告警，另用 `fluxgate_upstream_balance_scrape_success == 0` 识别探测失败。首查前的快照使用 `unconfigured` 与 `not_checked` 提示待探测。
+
+## 验收证据
+
+环境为 Windows amd64、Go 1.27.5、CGO、GCC、protoc 37.1、PostgreSQL 16.16 与 Redis 7.4.11。Docker 引擎未启动，使用独立的本机回环实例，Redis 使用经发布包 SHA-256 校验的 Windows 移植版。Compose 完成静态配置校验。未运行远端 CI。
+
+| 检查项 | 本地结果 |
+| --- | --- |
+| 格式、静态检查与构建 | `gofmt -l .` 无输出。`go vet ./...`、`go build ./...`、Live 测试编译、Compose 配置校验均退出 0 |
+| 竞态与泄漏 | `go test -race -count=1 -cover ./...` 通过。真实 PostgreSQL 和 Redis 均启用。CI 集成正则含 `TestM8.*`，本地同款筛选无失败、无跳过。`goleak.VerifyNone` 未发现泄漏 |
+| M8 专项 | 15 个顶层测试通过，另以 `-race -count=5` 重复通过。固定向量逐项核对 ACS3 规范请求、签名头清单、空载荷散列和完整 Authorization。覆盖千分位、多币种、空余额、阈值恢复、401/403/429/500、超时、重定向、超长响应和错误脱敏 |
+| 并发与快照 | 10 路并发强制刷新只产生 1 次模拟请求。未配置和不支持的上游请求数为 0。旧请求不能覆盖轮换后的结果。双上游各一条余额明细的 `BenchmarkM8Snapshots` 三次为 253.3、258.1、294.2 ns/op，每次 448 B、3 次分配。仅衡量进程内快照读取 |
+| `TestM8BalanceMonitorAndMetrics` | 通过管理 HTTP 与真实 gRPC 链路，模拟双厂商。验证累计用量与过滤、余额从 15.50 跌至 4.99 时阈值 5 的告警从 0 变 1、失败指标、热删除、鉴权、脱敏、拒绝脚本链接及保留凭据 |
+| `TestM8DockerUpstreamBilling` | 隔离 schema 中两次执行全部迁移，验证 `005_m8_upstream_billing.sql` 索引与六项配置、修改权重保留两项引用、关闭原连接池并重建存储后恢复。SQL 与内存统计逐字段完全一致，误差为 0 |
+| 兼容性 | 真实 PostgreSQL 和 Redis 下 M3 数据库、限流及网关，M4 进程故障恢复，M6 预扣回收、流中断及批处理限流，M7 管理持久化均通过 |
+| 浏览器 | Edge Chromium 159 无头模式连接本机网关和模拟厂商。登录、刷新加载态、余额明细、低余额徽章、充值链接安全属性、编辑后保留凭据、拒绝 `javascript:`、按上游统计表及 390 像素窄屏检查通过，无脚本异常 |
+| 真实厂商 | `TestLiveDeepSeekBalance` 通过，核对余额、币种和明细一致性。`TestLiveAliyunBSSBalance` 因未提供成对 RAM 凭据跳过，BSS 仅验证签名向量和模拟响应 |
+| 仓库卫生 | Go 模块、构建和临时缓存均使用仓库外指定目录。默认用户目录未新建 Go 缓存。临时实例与测试产物清理后检查差异，无本机路径、真实密钥或二进制产物。`go.mod` 和 `go.sum` 未变更 |
+
+### 覆盖率
+
+下表来自启用两项真实服务的全量竞态回归。除 `cmd/worker` 外均为 `internal/` 下的包。
+
+| 包 | 覆盖率 | 包 | 覆盖率 |
+| --- | ---: | --- | ---: |
+| adapter | 100.0% | adapter/openai | 96.0% |
+| admin | 93.4% | app | 90.3% |
+| auth | 98.1% | batch | 95.6% |
+| billingprobe | 95.9% | cache | 96.2% |
+| circuitbreaker | 100.0% | config | 96.6% |
+| control | 96.5% | httpapi | 100.0% |
+| ledger | 92.8% | mockllm | 95.3% |
+| observability | 95.0% | proxy | 87.7% |
+| queue | 96.7% | ratelimit | 98.6% |
+| router | 90.8% | upstream | 100.0% |
+| webhook | 89.0% | worker | 90.5% |
+| cmd/worker | 89.7% | | |
+
+## 复现命令
+
+在 `<repo-root>` 执行以下 PowerShell 命令。将 `<work-dir>` 替换为仓库外测试目录，预先配置 Go 环境和可用的 GCC。设置 `FLUXGATE_TEST_PG_DSN` 与 `FLUXGATE_TEST_REDIS_ADDR` 指向专用 PostgreSQL 16 和 Redis 7 测试实例。旧测试会写入默认 schema。单独运行 M8 时也可用 `FLUXGATE_PG_DSN`，两个 DSN 均为空时数据库用例跳过。
+
+```powershell
+$work = '<work-dir>'
+$env:CGO_ENABLED = '1'
+$env:GOPATH = Join-Path $work 'gopath'
+$env:GOCACHE = Join-Path $work 'cache'
+$env:GOTMPDIR = Join-Path $work 'tmp'
+New-Item -ItemType Directory -Force -Path $env:GOPATH,$env:GOCACHE,$env:GOTMPDIR | Out-Null
+gofmt -l .
+go vet ./...
+go build ./...
+go test -tags=live -c -o (Join-Path $work 'live.test.exe') ./tests/live
+docker compose -f deploy/docker-compose.full.yml config -q
+go test -race -count=1 -cover ./...
+go test -race -count=1 -v -run '^(TestM3Docker.*|TestM4DockerChaos|TestM5.*|TestM6.*|TestM7.*|TestM8.*)$' ./tests/integration ./internal/... ./cmd/worker
+go test -race -count=5 -run '^TestM8' ./internal/... ./tests/integration
+go test -run '^$' -bench '^BenchmarkM8Snapshots$' -benchmem -count=3 ./internal/billingprobe
+git diff --check
+```
+
+仅查询真实余额时，先在环境中提供相应厂商凭据。下列筛选排除了会发起推理的 Live 测试。
+
+```powershell
+go test -tags=live -count=1 -v -run '^TestLive(DeepSeek|AliyunBSS)Balance$' ./tests/live
+```

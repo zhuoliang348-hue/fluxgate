@@ -51,6 +51,7 @@ func (c Config) Redacted() Config {
 	for i := range c.Upstreams {
 		u := &c.Upstreams[i]
 		u.APIKey = mask
+		u.BillingAccessKeyID, u.BillingAccessKeySecret = mask, mask
 		u.ExtraHeaders = maps.Clone(u.ExtraHeaders)
 		for k := range u.ExtraHeaders {
 			lower := strings.ReplaceAll(strings.ToLower(k), "_", "-")
@@ -98,6 +99,9 @@ func validToken(s string) bool {
 }
 
 func (c Config) validateProduction() error {
+	if err := validateBillingRefs(c.Upstreams); err != nil {
+		return err
+	}
 	if c.Control.SyncInterval < 0 {
 		return errors.New("control.sync_interval cannot be negative")
 	}
@@ -159,15 +163,31 @@ func ResolveUpstreams(in []UpstreamConfig) ([]UpstreamConfig, error) {
 			return nil, errors.New("invalid upstream credential")
 		}
 	}
+	if err := validateBillingRefs(out); err != nil {
+		return nil, err
+	}
 	if err := upstream.Validate(out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
+// The ledger holds references, but a live configuration must not contain
+// unresolved or malformed expressions in the credentials it signs with.
+func validateBillingRefs(items []UpstreamConfig) error {
+	for _, u := range items {
+		if strings.Contains(u.BillingAccessKeyID, "${") || strings.Contains(u.BillingAccessKeySecret, "${") {
+			return errors.New("invalid billing credential reference")
+		}
+	}
+	return nil
+}
+
 type secretRefs struct {
-	APIKey  string            `yaml:"api_key"`
-	Headers map[string]string `yaml:"extra_headers"`
+	BillingID     string            `yaml:"billing_access_key_id"`
+	BillingSecret string            `yaml:"billing_access_key_secret"`
+	APIKey        string            `yaml:"api_key"`
+	Headers       map[string]string `yaml:"extra_headers"`
 }
 
 func (c *Config) rememberRefs(source []secretRefs) {
@@ -176,15 +196,17 @@ func (c *Config) rememberRefs(source []secretRefs) {
 		if i >= len(c.Upstreams) {
 			break
 		}
-		if !envRef.MatchString(u.APIKey) {
-			u.APIKey = ""
+		for _, ref := range []*string{&u.APIKey, &u.BillingID, &u.BillingSecret} {
+			if !envRef.MatchString(*ref) {
+				*ref = ""
+			}
 		}
 		for k, v := range u.Headers {
 			if !envRef.MatchString(v) {
 				delete(u.Headers, k)
 			}
 		}
-		if u.APIKey != "" || len(u.Headers) > 0 {
+		if u.APIKey != "" || u.BillingID != "" || u.BillingSecret != "" || len(u.Headers) > 0 {
 			c.seedRefs[c.Upstreams[i].Name] = u
 		}
 	}
@@ -199,6 +221,12 @@ func (c Config) UpstreamSeeds() []*pb.UpstreamRecord {
 		refs := c.seedRefs[u.Name]
 		if refs.APIKey != "" {
 			record.ApiKeyRef = refs.APIKey
+		}
+		if refs.BillingID != "" {
+			record.BillingAccessKeyIdRef = refs.BillingID
+		}
+		if refs.BillingSecret != "" {
+			record.BillingAccessKeySecretRef = refs.BillingSecret
 		}
 		record.ExtraHeaders = maps.Clone(u.ExtraHeaders)
 		for k, v := range refs.Headers {

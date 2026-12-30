@@ -11,21 +11,22 @@ import (
 
 const hourMS = 3600000
 
-// Reduce the same model/hour groups for both stores. Average only once,
+// Reduce the same upstream/model/hour groups for both stores. Average only once,
 // after summing durations, so unequal bucket sizes cannot skew the mean.
 type usageGroup struct {
-	model                                                                   string
+	model, upstream                                                         string
 	bucket, n, success, hits, prompt, completion, tokens, cost, ttft, total int64
 }
 
 type usageStats struct {
-	summary pb.UsageSummary
-	models  map[string]*pb.ModelUsage
-	buckets map[int64]*pb.UsageBucket
+	summary   pb.UsageSummary
+	models    map[string]*pb.ModelUsage
+	upstreams map[string]*pb.UpstreamUsage
+	buckets   map[int64]*pb.UsageBucket
 }
 
 func newStats() *usageStats {
-	return &usageStats{models: map[string]*pb.ModelUsage{}, buckets: map[int64]*pb.UsageBucket{}}
+	return &usageStats{models: map[string]*pb.ModelUsage{}, upstreams: map[string]*pb.UpstreamUsage{}, buckets: map[int64]*pb.UsageBucket{}}
 }
 
 func (s *usageStats) add(g usageGroup) {
@@ -52,6 +53,18 @@ func (s *usageStats) add(g usageGroup) {
 	m.TotalTokens += g.tokens
 	m.CostMicros += g.cost
 	m.AvgTtftMs += float64(g.ttft)
+	u := s.upstreams[g.upstream]
+	if u == nil {
+		u = &pb.UpstreamUsage{Upstream: g.upstream}
+		s.upstreams[g.upstream] = u
+	}
+	u.Requests += g.n
+	u.ErrorRequests += g.n - g.success
+	u.PromptTokens += g.prompt
+	u.CompletionTokens += g.completion
+	u.TotalTokens += g.tokens
+	u.CostMicros += g.cost
+	u.AvgTtftMs += float64(g.ttft)
 	b := s.buckets[g.bucket]
 	if b == nil {
 		b = &pb.UsageBucket{BucketUnixMs: g.bucket}
@@ -76,6 +89,13 @@ func (s *usageStats) result() *pb.GetUsageStatsResponse {
 	for _, b := range s.buckets {
 		out.ByBucket = append(out.ByBucket, b)
 	}
+	for _, u := range s.upstreams {
+		u.AvgTtftMs /= float64(u.Requests)
+		out.ByUpstream = append(out.ByUpstream, u)
+	}
+	slices.SortFunc(out.ByUpstream, func(a, b *pb.UpstreamUsage) int {
+		return cmp.Or(cmp.Compare(b.CostMicros, a.CostMicros), cmp.Compare(b.Requests, a.Requests), strings.Compare(a.Upstream, b.Upstream))
+	})
 	slices.SortFunc(out.ByModel, func(a, b *pb.ModelUsage) int { return strings.Compare(a.Model, b.Model) })
 	slices.SortFunc(out.ByBucket, func(a, b *pb.UsageBucket) int { return cmp.Compare(a.BucketUnixMs, b.BucketUnixMs) })
 	return out
@@ -92,13 +112,14 @@ func (s *MemStore) GetUsageStats(ctx context.Context, q *pb.GetUsageStatsRequest
 	stats := newStats()
 	s.mu.Lock()
 	for _, e := range s.events {
-		if q.TenantId != "" && q.TenantId != e.TenantId || q.Model != "" && q.Model != e.Model || e.CreatedAtUnixMs < q.FromUnixMs || q.ToUnixMs != 0 && e.CreatedAtUnixMs >= q.ToUnixMs {
+		if q.TenantId != "" && q.TenantId != e.TenantId || q.Model != "" && q.Model != e.Model ||
+			q.Upstream != "" && q.Upstream != e.Upstream || e.CreatedAtUnixMs < q.FromUnixMs || q.ToUnixMs != 0 && e.CreatedAtUnixMs >= q.ToUnixMs {
 			continue
 		}
 		g := usageGroup{
 			model: e.Model, bucket: e.CreatedAtUnixMs / hourMS * hourMS, n: 1, prompt: e.PromptTokens,
 			completion: e.CompletionTokens, tokens: e.TotalTokens, cost: e.CostMicros, ttft: e.TtftMs,
-			total: e.TotalMs,
+			total: e.TotalMs, upstream: e.Upstream,
 		}
 		if e.StatusCode >= 200 && e.StatusCode < 400 {
 			g.success = 1
@@ -116,12 +137,13 @@ func (s *PGStore) GetUsageStats(ctx context.Context, q *pb.GetUsageStatsRequest)
 	if !validRange(q) {
 		return nil, ErrInvalid
 	}
-	rows, err := s.db.Query(ctx, `SELECT model,created_at_unix_ms/3600000*3600000,count(*),
+	rows, err := s.db.Query(ctx, `SELECT model,upstream,created_at_unix_ms/3600000*3600000,count(*),
  count(*) FILTER (WHERE status_code>=200 AND status_code<400), count(*) FILTER (WHERE cache_status='HIT'),
  sum(prompt_tokens)::bigint,sum(completion_tokens)::bigint,sum(total_tokens)::bigint,sum(cost_micros)::bigint,sum(ttft_ms)::bigint,sum(total_ms)::bigint
  FROM usage_events WHERE ($1='' OR tenant_id=$1) AND ($2='' OR model=$2)
  AND created_at_unix_ms >= $3 AND ($4::bigint=0 OR created_at_unix_ms < $4)
- GROUP BY 1,2`, q.TenantId, q.Model, q.FromUnixMs, q.ToUnixMs)
+ AND ($5='' OR upstream=$5)
+ GROUP BY 1,2,3`, q.TenantId, q.Model, q.FromUnixMs, q.ToUnixMs, q.Upstream)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +151,7 @@ func (s *PGStore) GetUsageStats(ctx context.Context, q *pb.GetUsageStatsRequest)
 	stats := newStats()
 	for rows.Next() {
 		var g usageGroup
-		if err := rows.Scan(&g.model, &g.bucket, &g.n, &g.success, &g.hits, &g.prompt, &g.completion, &g.tokens, &g.cost, &g.ttft, &g.total); err != nil {
+		if err := rows.Scan(&g.model, &g.upstream, &g.bucket, &g.n, &g.success, &g.hits, &g.prompt, &g.completion, &g.tokens, &g.cost, &g.ttft, &g.total); err != nil {
 			return nil, err
 		}
 		stats.add(g)

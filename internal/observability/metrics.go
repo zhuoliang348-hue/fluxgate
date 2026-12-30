@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/fluxgate/fluxgate/internal/adapter"
+	"github.com/fluxgate/fluxgate/internal/billingprobe"
 	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/queue"
 	"github.com/prometheus/client_golang/prometheus"
@@ -24,6 +25,7 @@ type Registry struct {
 	duration, ttft                                                *prometheus.HistogramVec
 	models                                                        atomic.Pointer[map[string]bool]
 	breakers                                                      breakerCollector
+	balances                                                      upstreamBalanceCollector
 }
 
 func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q *queue.Queue) *Registry {
@@ -52,7 +54,7 @@ func NewRegistry(models []string, breakers map[string]*circuitbreaker.Breaker, q
 	}
 	m.breakers.desc = prometheus.NewDesc("fluxgate_circuit_breaker_state", "Closed 0, half-open 1, open 2.", []string{"upstream"}, nil)
 	m.UpdateTopology(models, breakers)
-	reg.MustRegister(&m.breakers)
+	reg.MustRegister(&m.breakers, &m.balances)
 	for _, name := range []string{"hit", "miss", "bypass"} {
 		m.cache.WithLabelValues(name)
 	}
@@ -166,4 +168,60 @@ func (m *Registry) UpdateTopology(models []string, breakers map[string]*circuitb
 	live := maps.Clone(breakers)
 	m.models.Store(&allowed)
 	m.breakers.live.Store(&live)
+}
+
+// SetBalanceSource swaps the in-memory reader without registering new series.
+func (m *Registry) SetBalanceSource(source func() []billingprobe.Snapshot) {
+	m.balances.source.Store(&source)
+}
+
+type upstreamBalanceCollector struct {
+	source atomic.Pointer[func() []billingprobe.Snapshot]
+}
+
+func balanceDesc(name, help string, labels ...string) *prometheus.Desc {
+	return prometheus.NewDesc("fluxgate_upstream_"+name, help, append([]string{"upstream", "provider"}, labels...), nil)
+}
+
+var (
+	balanceAmount    = balanceDesc("balance", "Provider account balance in native currency.", "currency")
+	balanceAvailable = balanceDesc("balance_available", "Whether the provider account is available.")
+	balanceLow       = balanceDesc("low_balance", "Whether the provider account is low or unavailable.")
+	balanceSuccess   = balanceDesc("balance_scrape_success", "Whether the latest balance probe succeeded.")
+	balanceChecked   = balanceDesc("balance_last_check_timestamp_seconds", "Unix timestamp of the latest balance probe.")
+)
+
+func (*upstreamBalanceCollector) Describe(ch chan<- *prometheus.Desc) {
+	for _, d := range []*prometheus.Desc{balanceAmount, balanceAvailable, balanceLow, balanceSuccess, balanceChecked} {
+		ch <- d
+	}
+}
+
+func (c *upstreamBalanceCollector) Collect(ch chan<- prometheus.Metric) {
+	source := c.source.Load()
+	if source == nil || *source == nil {
+		return
+	}
+	for _, s := range (*source)() {
+		ok := s.Status == billingprobe.StatusOK
+		if !ok && s.Status != billingprobe.StatusError {
+			continue
+		}
+		flag := func(d *prometheus.Desc, b bool) {
+			var value float64
+			if b {
+				value = 1
+			}
+			ch <- prometheus.MustNewConstMetric(d, prometheus.GaugeValue, value, s.Upstream, s.Provider)
+		}
+		flag(balanceSuccess, ok)
+		flag(balanceAvailable, ok && s.Available)
+		ch <- prometheus.MustNewConstMetric(balanceChecked, prometheus.GaugeValue, float64(s.CheckedAtUnixMS)/1000, s.Upstream, s.Provider)
+		if ok {
+			flag(balanceLow, s.LowBalance)
+			if s.Currency != "" {
+				ch <- prometheus.MustNewConstMetric(balanceAmount, prometheus.GaugeValue, s.Balance, s.Upstream, s.Provider, s.Currency)
+			}
+		}
+	}
 }

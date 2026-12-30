@@ -61,6 +61,8 @@ func (s *Server) ReloadUpstreams(cfgs []config.UpstreamConfig, version int64) er
 	next := s.buildSnapshot(resolved, version, old.router)
 	s.snapshot.Store(next)
 	s.metrics.UpdateTopology(next.models, next.router.Breakers())
+	s.billing.UpdateUpstreams(next.upstreams)
+	s.billing.RefreshAsync(s.billingCtx)
 	for _, client := range old.clients {
 		client.CloseIdleConnections()
 	}
@@ -89,7 +91,8 @@ func (s *Server) startAdmin(mux *http.ServeMux, log *slog.Logger) error {
 			return errors.New("admin requires an admin store")
 		}
 		h := admin.New(c.Admin.Token, store, admin.Hooks{
-			Seeds: c.UpstreamSeeds,
+			Seeds:   c.UpstreamSeeds,
+			Billing: s.billing,
 			Current: func() admin.Topology {
 				snap := s.snapshot.Load()
 				return admin.Topology{Version: snap.version, Upstreams: snap.upstreams, Health: snap.router.Health}

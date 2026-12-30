@@ -169,7 +169,7 @@ func (r *aggregateRows) Next() bool { more := r.more; r.more = false; return mor
 func (r *aggregateRows) Close()     {}
 func (r *aggregateRows) Err() error { return nil }
 func (r *aggregateRows) Scan(dst ...any) error {
-	return scanRow{"model", int64(0), int64(1), int64(1), int64(0), int64(3), int64(4), int64(7), int64(2), int64(5), int64(11)}.Scan(dst...)
+	return scanRow{"model", "provider", int64(0), int64(1), int64(1), int64(0), int64(3), int64(4), int64(7), int64(2), int64(5), int64(11)}.Scan(dst...)
 }
 
 func TestM7PGAdminTransactions(t *testing.T) {
@@ -233,7 +233,7 @@ func TestM7PGAdminTransactions(t *testing.T) {
 	}
 	stats, err := s.GetUsageStats(ctx, &pb.GetUsageStatsRequest{})
 	check(err)
-	if stats.Summary.TotalTokens != 7 || len(db.reads)+len(db.writes) != 0 || db.rollbacks != 2 {
+	if stats.Summary.TotalTokens != 7 || stats.ByUpstream[0].Upstream != "provider" || len(db.reads)+len(db.writes) != 0 || db.rollbacks != 2 {
 		t.Fatal(stats, db)
 	}
 }

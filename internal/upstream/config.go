@@ -15,19 +15,25 @@ import (
 )
 
 type UpstreamConfig struct {
-	Enabled      *bool             `yaml:"enabled"`
-	RPMLimit     int64             `yaml:"rpm_limit"`
-	TPMLimit     int64             `yaml:"tpm_limit"`
-	ModelMap     map[string]string `yaml:"model_map"`
-	ExtraHeaders map[string]string `yaml:"extra_headers"`
-	Name         string            `yaml:"name"`
-	ProviderType string            `yaml:"provider_type"`
-	BaseURL      string            `yaml:"base_url"`
-	APIKey       string            `yaml:"api_key"`
-	Models       []string          `yaml:"models"`
-	Weight       int               `yaml:"weight"`
-	Priority     int               `yaml:"priority"`
-	Timeout      time.Duration     `yaml:"timeout"`
+	Enabled                *bool             `yaml:"enabled"`
+	RPMLimit               int64             `yaml:"rpm_limit"`
+	TPMLimit               int64             `yaml:"tpm_limit"`
+	ModelMap               map[string]string `yaml:"model_map"`
+	ExtraHeaders           map[string]string `yaml:"extra_headers"`
+	Name                   string            `yaml:"name"`
+	ProviderType           string            `yaml:"provider_type"`
+	BaseURL                string            `yaml:"base_url"`
+	APIKey                 string            `yaml:"api_key"`
+	Models                 []string          `yaml:"models"`
+	Weight                 int               `yaml:"weight"`
+	Priority               int               `yaml:"priority"`
+	Timeout                time.Duration     `yaml:"timeout"`
+	BillingProvider        string            `yaml:"billing_provider"`
+	BillingEndpoint        string            `yaml:"billing_endpoint"`
+	BillingAccessKeyID     string            `yaml:"billing_access_key_id"`
+	BillingAccessKeySecret string            `yaml:"billing_access_key_secret"`
+	LowBalanceThreshold    float64           `yaml:"low_balance_threshold"`
+	TopUpURL               string            `yaml:"topup_url"`
 }
 
 func validPort(s string) bool {
@@ -83,6 +89,9 @@ func Validate(cfgs []UpstreamConfig) error {
 }
 
 func (u UpstreamConfig) validateOptions() error {
+	if err := u.validateBilling(); err != nil {
+		return err
+	}
 	if u.RPMLimit < 0 || u.RPMLimit > 1e10 || u.TPMLimit < 0 || u.TPMLimit > 1e10 {
 		return errors.New("rpm_limit and tpm_limit must be in [0,1e10]")
 	}
@@ -116,6 +125,9 @@ func (u UpstreamConfig) Record() *pb.UpstreamRecord {
 		Models: u.Models, ModelMap: u.ModelMap, ExtraHeaders: u.ExtraHeaders, Weight: int32(u.Weight),
 		Priority: int32(u.Priority), TimeoutMs: u.Timeout.Milliseconds(), RpmLimit: u.RPMLimit,
 		TpmLimit: u.TPMLimit, Enabled: u.IsEnabled(),
+		BillingProvider: u.BillingProvider, BillingEndpoint: u.BillingEndpoint,
+		BillingAccessKeyIdRef: u.BillingAccessKeyID, BillingAccessKeySecretRef: u.BillingAccessKeySecret,
+		LowBalanceThreshold: u.LowBalanceThreshold, TopupUrl: u.TopUpURL,
 	}
 }
 
@@ -128,6 +140,9 @@ func FromRecord(u *pb.UpstreamRecord) UpstreamConfig {
 		Name: u.Name, ProviderType: u.ProviderType, BaseURL: u.BaseUrl, APIKey: u.ApiKeyRef,
 		Models: u.Models, ModelMap: u.ModelMap, ExtraHeaders: u.ExtraHeaders, Weight: int(u.Weight),
 		Priority: int(u.Priority), Timeout: timeout, RPMLimit: u.RpmLimit, TPMLimit: u.TpmLimit,
-		Enabled: new(u.Enabled),
+		Enabled:         new(u.Enabled),
+		BillingProvider: u.BillingProvider, BillingEndpoint: u.BillingEndpoint,
+		BillingAccessKeyID: u.BillingAccessKeyIdRef, BillingAccessKeySecret: u.BillingAccessKeySecretRef,
+		LowBalanceThreshold: u.LowBalanceThreshold, TopUpURL: u.TopupUrl,
 	}
 }

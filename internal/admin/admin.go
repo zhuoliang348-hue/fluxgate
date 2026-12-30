@@ -16,6 +16,7 @@ import (
 	"time"
 
 	pb "github.com/fluxgate/fluxgate/api/proto/control/v1"
+	"github.com/fluxgate/fluxgate/internal/billingprobe"
 	"github.com/fluxgate/fluxgate/internal/circuitbreaker"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
@@ -31,6 +32,7 @@ type Topology struct {
 }
 
 type Hooks struct {
+	Billing    *billingprobe.Monitor
 	Seeds      func() []*pb.UpstreamRecord
 	Current    func() Topology
 	Reload     func(*pb.ListUpstreamsResponse) error
@@ -49,17 +51,19 @@ func New(token string, store ledger.AdminStore, hooks Hooks) http.Handler {
 	a := &api{store: store, hooks: hooks}
 	mux := http.NewServeMux()
 	for route, fn := range map[string]endpoint{
-		"GET /admin/v1/upstreams":           a.list,
-		"PUT /admin/v1/upstreams/{name}":    a.change,
-		"DELETE /admin/v1/upstreams/{name}": a.change,
-		"POST /admin/v1/upstreams/reload":   a.change,
-		"GET /admin/v1/keys":                a.keys,
-		"POST /admin/v1/keys":               a.create,
-		"PATCH /admin/v1/keys/{id}":         a.patch,
-		"GET /admin/v1/tenants":             a.tenants,
-		"POST /admin/v1/tenants/{id}/topup": a.credit,
-		"GET /admin/v1/tenants/{id}/topups": a.history,
-		"GET /admin/v1/usage/stats":         a.stats,
+		"GET /admin/v1/upstreams":                   a.list,
+		"GET /admin/v1/upstreams/balances":          a.balances,
+		"POST /admin/v1/upstreams/balances/refresh": a.balances,
+		"PUT /admin/v1/upstreams/{name}":            a.change,
+		"DELETE /admin/v1/upstreams/{name}":         a.change,
+		"POST /admin/v1/upstreams/reload":           a.change,
+		"GET /admin/v1/keys":                        a.keys,
+		"POST /admin/v1/keys":                       a.create,
+		"PATCH /admin/v1/keys/{id}":                 a.patch,
+		"GET /admin/v1/tenants":                     a.tenants,
+		"POST /admin/v1/tenants/{id}/topup":         a.credit,
+		"GET /admin/v1/tenants/{id}/topups":         a.history,
+		"GET /admin/v1/usage/stats":                 a.stats,
 	} {
 		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
 			result, err := fn(r)
@@ -223,7 +227,7 @@ func number(s string, bits int) (int64, error) {
 
 func (a *api) stats(r *http.Request) (any, error) {
 	q := r.URL.Query()
-	in := &pb.GetUsageStatsRequest{TenantId: q.Get("tenant_id"), Model: q.Get("model")}
+	in := &pb.GetUsageStatsRequest{TenantId: q.Get("tenant_id"), Model: q.Get("model"), Upstream: q.Get("upstream")}
 	var err error
 	if window := q.Get("window"); window != "" && window != "all" {
 		d := map[string]time.Duration{"1h": time.Hour, "24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour}[window]
@@ -243,7 +247,7 @@ func (a *api) stats(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"summary": out.Summary, "by_model": out.ByModel, "by_bucket": out.ByBucket}, nil
+	return map[string]any{"summary": out.Summary, "by_model": out.ByModel, "by_bucket": out.ByBucket, "by_upstream": out.ByUpstream}, nil
 }
 
 func (a *api) sync(ctx context.Context) error {

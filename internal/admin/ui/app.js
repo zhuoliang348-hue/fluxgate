@@ -18,7 +18,7 @@ const table = (labels, rows) => `<div class="panel scroll"><table><thead><tr>
   ${rows.map(row => "<tr>" + row.map(value => `<td>${value}</td>`).join("") + "</tr>").join("")}
   </tbody></table>${rows.length ? "" : '<div class="empty">暂无记录</div>'}</div>`;
 const toolbar = (left,right) => `<div class="toolbar"><div class="actions">${left}</div><div class="actions">${right}</div></div>`;
-const dropdown = (id,label,items,selected) => `<select id="${id}" aria-label="${label}">
+const dropdown = (id,label,items,selected) => `<select id="${id}" name="${id}" aria-label="${label}">
   ${items.map(([v,k])=>`<option value="${esc(v)}" ${v===selected?"selected":""}>${esc(k)}</option>`).join("")}</select>`;
 const field = (label, name, value="", attrs="", width="") =>
   `<label class="${width}">${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
@@ -26,6 +26,7 @@ const num = (label,name,v=0,min=0,max=10000000000) =>
   field(label,name,v,`type="number" min="${min}" max="${max}" required step="1"`);
 const view = $("#view"), login = $("#login"), editor = $("#editor");
 let page = "upstreams", tenant = "", period = "24h", rows = [], revision = 0, timer;
+let refreshingBalances = false, usageUntil = 0, upstreamUsage = [];
 const sessionKey = "fluxgate.admin";
 function notice(message) {
   const toast = $("#toast");
@@ -41,6 +42,8 @@ function logout() {
   editor.replaceChildren();
   view.replaceChildren();
   rows = [];
+  upstreamUsage = [];
+  usageUntil = 0;
   tenant = "";
   $("#state").textContent = "未登录";
   $("#state").className = "";
@@ -61,12 +64,50 @@ async function api(route, method="GET", body, token=sessionStorage.getItem(sessi
   })[res.status] || "请求失败 · HTTP "+res.status);
   return res.json();
 }
+function rechargeLink(raw) {
+  if (!/^https?:\/\//i.test(raw || "")) return "";
+  try {
+    const url = new URL(raw);
+    if (!url.hostname || url.username || url.password) return "";
+    return `<a class="recharge" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">去官方充值 ↗</a>`;
+  } catch { return ""; }
+}
+const balanceAmount = n => Number(n || 0).toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:6});
+function balanceCell(s) {
+  if (!s || s.error==="not_checked") return badge("待探测");
+  if (s.status==="unsupported") return badge("本地仿真 / 免费");
+  if (s.status==="unconfigured") return badge(s.provider==="aliyun_bss" ? "未配置只读 AK" : "未配置密钥");
+  if (s.status==="error") {
+    const errors={invalid_credentials:"凭据无效",permission_denied:"无查询权限",rate_limited:"查询受限",
+      invalid_response:"余额格式异常",request_failed:"请求失败",upstream_error:"厂商服务异常"};
+    return badge(errors[s.error] || "探测失败","bad");
+  }
+  const detail = (s.details || []).map(d => {
+    const parts = s.provider==="aliyun_bss"
+      ? "现金 "+balanceAmount(d.cash_balance)+" · 信用额度 "+balanceAmount(d.credit_amount)
+      : "赠送 "+balanceAmount(d.granted_balance)+" · 充值 "+balanceAmount(d.topped_up_balance);
+    return `<span class="sub">${esc(d.currency)} · ${parts}</span>`;
+  }).join("");
+  return `<strong class="amount">${balanceAmount(s.balance)} ${esc(s.currency)}</strong>` +
+    (s.low_balance ? badge("低余额预警","bad") : "") + detail;
+}
+function providerTable() {
+  const usage = new Map(upstreamUsage.map(m=>[m.upstream,m]));
+  return table(["上游","厂商真实余额","网关累计消耗 · USD","上次探测","充值入口"],rows.map(u=>{
+    const m=usage.get(u.name) || {}, s=u.balance;
+    return [`<b>${esc(u.name)}</b>`,u.billing_provider==="none" ? badge("监控已关闭") : balanceCell(s),
+      `<b>${money(m.cost_micros)}</b><span class="sub">${count(m.requests)} 请求 · ${count(m.total_tokens)} Token</span>`,
+      s?.checked_at_unix_ms ? date(s.checked_at_unix_ms) : "—",rechargeLink(u.topup_url) || "—"];
+  }));
+}
 function upstreamView(data) {
   rows = data.upstreams;
   const active = rows.filter(u => u.enabled);
   const states = {closed:["Closed","good"], half_open:["HalfOpen","warn"], open:["Open","bad"]};
   return cards([["逻辑模型",new Set(active.flatMap(u=>u.models)).size],["启用上游",active.length+" / "+rows.length],
     ["熔断中",active.filter(u=>u.breaker_state==="open").length],["生效版本",data.version ? "v"+data.version : "YAML"]]) +
+    toolbar("<h3>厂商余额与用量</h3><small>账户余额按原币种显示，网关费用为估算值</small>",
+      btn("balances",refreshingBalances?"余额查询中…":"刷新厂商余额")) + providerTable() +
     toolbar("<h3>路由配置</h3><small>每 5 秒刷新健康状态</small>",btn("reload","同步重载")+btn("add","＋ 新增上游","","primary")) +
     table(["上游 / 地址","健康状态","EWMA","逻辑模型 → 上游模型","权重 / 优先级","RPM / TPM","操作"],rows.map((u,i)=>[
       `<b>${esc(u.name)}</b><span class="sub">${esc(u.base_url)}</span>`,
@@ -111,22 +152,33 @@ function chart(buckets) {
 }
 function usageView(data,filter) {
   const s = data.summary, rate = n => s.total_requests ? (100*n/s.total_requests).toFixed(1)+"%" : "—";
+  const breakdown = (label,items,key) => table([label,"请求","错误","输入 Token","输出 Token","总 Token","估算费用 · USD","平均 TTFT"],items.map(m=>[
+    esc(m[key] || "未归属"),count(m.requests),count(m.error_requests),count(m.prompt_tokens),count(m.completion_tokens),
+    count(m.total_tokens),money(m.cost_micros),Number(m.avg_ttft_ms || 0).toFixed(1)+" ms"
+  ]));
   return toolbar(filter, dropdown("period","时间范围",[["1h","近 1 小时"],["24h","近 24 小时"],["7d","近 7 天"],["all","全部时间"]],period)) +
     cards([["总请求数",count(s.total_requests)],["成功率",rate(s.success_requests)],["缓存命中率",rate(s.cache_hits)],
       ["总 Token",count(s.total_tokens)],["费用 · USD",money(s.total_cost_micros)],["平均 TTFT",s.avg_ttft_ms.toFixed(1)+" ms"]]) +
     `<div class="panel"><div class="panel-title"><h3>每小时请求量</h3><small>仅显示有请求的时段 · 本地时间</small></div><div class="chart">${chart(data.by_bucket)}</div></div>` +
-    table(["模型","请求","错误","输入 Token","输出 Token","总 Token","费用 · USD","平均 TTFT"],data.by_model.map(m=>[
-      esc(m.model),count(m.requests),count(m.error_requests),count(m.prompt_tokens),count(m.completion_tokens),count(m.total_tokens),money(m.cost_micros),m.avg_ttft_ms.toFixed(1)+" ms"
-    ]));
+    toolbar("<h3>按模型统计</h3>","")+breakdown("模型",data.by_model,"model")+
+    toolbar("<h3>按上游厂商统计</h3>","")+breakdown("上游",data.by_upstream,"upstream");
 }
-async function refresh() {
+async function refresh(automatic=false, result=null) {
   const id = ++revision;
   const route = {keys:"keys?tenant_id="+path(tenant),usage:"usage/stats?window="+period+"&tenant_id="+path(tenant)}[page] || page;
   const filtered = page==="keys" || page==="usage";
-  const [data,accounts] = await Promise.all([api(route),filtered ? api("tenants") : null]);
+  // Keep the five-second health updates independent of full ledger scans.
+  const needUsage = page==="upstreams" && (!automatic || Date.now()>=usageUntil);
+  const [data,accounts,usage] = await Promise.all([api(route),filtered ? api("tenants") : null,
+    needUsage ? result || api("upstreams/balances") : null]);
   if (id!==revision || !sessionStorage.getItem(sessionKey)) return;
+  if (usage) {
+    upstreamUsage = usage.by_upstream;
+    usageUntil = Date.now()+60000;
+  }
   const filter = filtered ? dropdown("tenant","租户",[["","全部租户"],...accounts.tenants.map(t=>[t.tenant_id,t.tenant_id])],tenant) : "";
   view.innerHTML = ({upstreams:upstreamView,keys:keysView,tenants:tenantsView,usage:usageView})[page](data,filter);
+  if (page==="upstreams") $('[data-act="balances"]').disabled=refreshingBalances;
   $("#updated").textContent = "更新于 "+new Date().toLocaleTimeString("zh-CN",{hour12:false});
   $("#state").textContent = "已连接";
   $("#state").className = "online";
@@ -163,6 +215,20 @@ function modal(title,content,submit,label="保存") {
 editor.addEventListener("close",()=>{if (!editor.open) editor.replaceChildren()});
 editor.addEventListener("click",e=>{if(e.target.dataset.act==="close") editor.close()});
 const limits = o => num("RPM · 0 为不限","rpm_limit",o.rpm_limit)+num("TPM · 0 为不限","tpm_limit",o.tpm_limit);
+function billingFields(u) {
+  const providers=[["auto","自动识别"],["deepseek","DeepSeek"],["aliyun_bss","阿里云 BSS"],["none","关闭"]];
+  return `<fieldset class="fields">
+    <legend>厂商余额监控与充值（可选）</legend>
+    <label>余额探测类型${dropdown("billing_provider","余额探测类型",providers,u.billing_provider || "auto")}</label>
+    ${field("低余额预警阈值 · 厂商原币种","low_balance_threshold",u.low_balance_threshold ?? 0,'type="number" min="0" step="any" required')}
+    <small class="wide">阈值为 0 时，仅在账户不可用或余额耗尽时告警。阿里云需授权只读查询账户余额，建议使用 \${ENV} 引用。</small>
+    ${field("RAM AccessKey ID","billing_access_key_id","",'type="password" autocomplete="new-password"')}
+    ${field("RAM AccessKey Secret","billing_access_key_secret","",'type="password" autocomplete="new-password"')}
+    ${u.has_billing_credentials?'<label class="check wide"><input name="keep_billing" type="checkbox" checked>两项留空时保留原凭据，取消勾选可清除</label>':""}
+    ${field("官方充值页 URL","topup_url",u.has_custom_topup_url?u.topup_url:"",'type="url" placeholder="留空使用官方入口"')}
+    ${field("余额接口覆盖 URL","billing_endpoint",u.billing_endpoint,'type="url" placeholder="留空使用默认接口"')}
+  </fieldset>`;
+}
 function upstreamForm(u={}) {
   const existing = !!u.name;
   modal(existing?"编辑上游":"新增上游",`<div class="fields">
@@ -176,8 +242,12 @@ function upstreamForm(u={}) {
     <label class="wide">模型映射 · JSON 对象<textarea name="model_map">${esc(JSON.stringify(u.model_map||{}))}</textarea></label>
     <label class="wide">请求头 · 留空保留，输入 {} 清除<textarea name="headers" placeholder="可选，使用 JSON 对象"></textarea></label>
     ${u.has_api_key?'<label class="check wide"><input type="checkbox" name="clear">清除原密钥</label>':""}
-  </div>`,async v=>{
+  </div>${billingFields(u)}`,async v=>{
+    if (!!v.billing_access_key_id !== !!v.billing_access_key_secret) throw Error("请成对填写 RAM AccessKey ID 和 Secret。");
     const body = {provider_type:"openai",base_url:v.base_url,models:list(v.models),model_map:JSON.parse(v.model_map||"{}"),
+      billing_provider:v.billing_provider,low_balance_threshold:+v.low_balance_threshold,topup_url:v.topup_url,billing_endpoint:v.billing_endpoint,
+      billing_access_key_id:v.billing_access_key_id,billing_access_key_secret:v.billing_access_key_secret,
+      keep_existing_billing_credentials:!!v.keep_billing && !v.billing_access_key_id,
       api_key:v.api_key,keep_existing_api_key:existing&&!v.api_key&&!v.clear,enabled:!!v.enabled,
       weight:+v.weight,priority:+v.priority,rpm_limit:+v.rpm_limit,tpm_limit:+v.tpm_limit,timeout_ms:+v.timeout_ms};
     if (v.headers.trim()) body.extra_headers=JSON.parse(v.headers);
@@ -237,11 +307,27 @@ view.onclick=async e=>{
     switch(b.dataset.act) {
       case "add":return upstreamForm();
       case "edit":return upstreamForm(o);
+      case "balances":{
+        refreshingBalances=true;
+        b.textContent="余额查询中…";
+        const token=sessionStorage.getItem(sessionKey);
+        let result;
+        try { result=await api("upstreams/balances/refresh","POST"); }
+        finally {
+          refreshingBalances=false;
+          const current=$('[data-act="balances"]');
+          if (current) {current.disabled=false; current.textContent="刷新厂商余额";}
+        }
+        if (token===sessionStorage.getItem(sessionKey) && page==="upstreams") await refresh(false,result);
+        return;
+      }
       case "reload":await api("upstreams/reload","POST");break;
       case "toggle":await api("upstreams/"+path(o.name),"PUT",{
         base_url:o.base_url,provider_type:o.provider_type,models:o.models,model_map:o.model_map,
         weight:o.weight,priority:o.priority,timeout_ms:o.timeout_ms,rpm_limit:o.rpm_limit,tpm_limit:o.tpm_limit,
-        enabled:!o.enabled,keep_existing_api_key:true
+        enabled:!o.enabled,keep_existing_api_key:true,keep_existing_billing_credentials:true,
+        billing_provider:o.billing_provider,billing_endpoint:o.billing_endpoint,low_balance_threshold:o.low_balance_threshold,
+        topup_url:o.has_custom_topup_url?o.topup_url:""
       });break;
       case "remove":return modal("删除上游",`<p>确认删除 ${esc(o.name)}？将立即停止向该节点分配新请求。</p>`,
         async()=>{await api("upstreams/"+path(o.name),"DELETE")},"确认删除");
@@ -279,5 +365,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>selectPage(b));
 selectPage($("nav button"));
 if (!sessionStorage.getItem(sessionKey)) logout();
 setInterval(()=>{
-  if (!document.hidden && page==="upstreams" && !editor.open && !login.open && sessionStorage.getItem(sessionKey)) load();
+  if (!document.hidden && !refreshingBalances && page==="upstreams" && !editor.open && !login.open && sessionStorage.getItem(sessionKey)) {
+    refresh(true).catch(e=>notice(e.message));
+  }
 },5000);

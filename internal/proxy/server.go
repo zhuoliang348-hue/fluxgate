@@ -14,6 +14,7 @@ import (
 	"github.com/fluxgate/fluxgate/internal/adapter"
 	"github.com/fluxgate/fluxgate/internal/adapter/openai"
 	"github.com/fluxgate/fluxgate/internal/batch"
+	"github.com/fluxgate/fluxgate/internal/billingprobe"
 	"github.com/fluxgate/fluxgate/internal/cache"
 	"github.com/fluxgate/fluxgate/internal/config"
 	"github.com/fluxgate/fluxgate/internal/ledger"
@@ -50,6 +51,9 @@ type Server struct {
 	clock                   func() time.Time
 	adminListener           *observability.Admin
 	stopWatch               func()
+	billing                 *billingprobe.Monitor
+	billingCtx              context.Context
+	stopBilling             context.CancelFunc
 
 	cache       *cache.Cache
 	requireZero bool
@@ -123,13 +127,20 @@ func NewServerWithOptions(c *config.Config, log *slog.Logger, opts Options) (*Se
 			return nil, err
 		}
 	}
+	b := c.UpstreamBilling
+	s.billing = billingprobe.NewMonitor(billingprobe.Options{Timeout: b.Timeout, CacheTTL: b.CacheTTL, PollInterval: b.PollInterval})
+	s.billing.UpdateUpstreams(initial.upstreams)
+	s.metrics.SetBalanceSource(s.billing.Snapshots)
+	s.billingCtx, s.stopBilling = context.WithCancel(context.Background())
 	if err := s.startAdmin(mux, log); err != nil {
+		s.stopBilling()
 		_ = s.metricsAdmin.Shutdown(context.Background())
 		_ = s.profiling.Shutdown(context.Background())
 		_ = s.tracing.Shutdown(context.Background())
 		_ = s.shutdownServices(context.Background())
 		return nil, err
 	}
+	s.billing.Start(s.billingCtx)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -215,6 +226,8 @@ func (s *Server) Shutdown(ctx context.Context) (err error) {
 	if s.stopWatch != nil {
 		s.stopWatch()
 	}
+	s.stopBilling()
+	defer s.billing.Wait()
 	adminErr := s.adminListener.Shutdown(ctx)
 	defer func() {
 		err = errors.Join(err, adminErr)

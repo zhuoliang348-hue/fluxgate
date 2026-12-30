@@ -133,10 +133,14 @@ func (s *PGStore) ListUpstreams(ctx context.Context, _ *pb.ListUpstreamsRequest)
 	return out, dbError(err)
 }
 
-const upsertSQL = `INSERT INTO upstream_configs(name,provider_type,base_url,api_key_ref,models,model_map,extra_headers,weight,priority,timeout_ms,rpm_limit,tpm_limit,enabled)
- VALUES($1,$2,$3,$4,$5,coalesce($6::jsonb,'{}'),coalesce($7::jsonb,'{}'),$8,$9,$10,$11,$12,$13)
+const upsertSQL = `INSERT INTO upstream_configs(name,provider_type,base_url,api_key_ref,models,model_map,extra_headers,weight,priority,timeout_ms,rpm_limit,tpm_limit,enabled,
+ billing_provider,billing_endpoint,billing_access_key_id_ref,billing_access_key_secret_ref,low_balance_threshold,topup_url)
+ VALUES($1,$2,$3,$4,$5,coalesce($6::jsonb,'{}'),coalesce($7::jsonb,'{}'),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
  ON CONFLICT(name) DO UPDATE SET provider_type=excluded.provider_type,base_url=excluded.base_url,api_key_ref=excluded.api_key_ref,
  models=excluded.models,model_map=excluded.model_map,extra_headers=excluded.extra_headers,weight=excluded.weight,
+ billing_provider=excluded.billing_provider,billing_endpoint=excluded.billing_endpoint,
+ billing_access_key_id_ref=excluded.billing_access_key_id_ref,billing_access_key_secret_ref=excluded.billing_access_key_secret_ref,
+ low_balance_threshold=excluded.low_balance_threshold,topup_url=excluded.topup_url,
  priority=excluded.priority,timeout_ms=excluded.timeout_ms,rpm_limit=excluded.rpm_limit,tpm_limit=excluded.tpm_limit,enabled=excluded.enabled,updated_at=now()`
 
 func (s *PGStore) change(ctx context.Context, c topologyChange) (*pb.UpsertUpstreamResponse, error) {
@@ -163,7 +167,9 @@ func (s *PGStore) change(ctx context.Context, c topologyChange) (*pb.UpsertUpstr
 			next = []*pb.UpstreamRecord{updated}
 		}
 		for _, u := range next {
-			if _, err = tx.Exec(ctx, upsertSQL, u.Name, u.ProviderType, u.BaseUrl, u.ApiKeyRef, u.Models, u.ModelMap, u.ExtraHeaders, u.Weight, u.Priority, u.TimeoutMs, u.RpmLimit, u.TpmLimit, u.Enabled); err != nil {
+			if _, err = tx.Exec(ctx, upsertSQL, u.Name, u.ProviderType, u.BaseUrl, u.ApiKeyRef, u.Models, u.ModelMap, u.ExtraHeaders,
+				u.Weight, u.Priority, u.TimeoutMs, u.RpmLimit, u.TpmLimit, u.Enabled, u.BillingProvider, u.BillingEndpoint,
+				u.BillingAccessKeyIdRef, u.BillingAccessKeySecretRef, u.LowBalanceThreshold, u.TopupUrl); err != nil {
 				return err
 			}
 		}

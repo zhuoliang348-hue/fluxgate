@@ -238,6 +238,17 @@ message ModelUsage {
   double avg_ttft_ms = 8;
 }
 
+message UpstreamUsage {
+  string upstream = 1;
+  int64 requests = 2;
+  int64 error_requests = 3;
+  int64 prompt_tokens = 4;
+  int64 completion_tokens = 5;
+  int64 total_tokens = 6;
+  int64 cost_micros = 7;
+  double avg_ttft_ms = 8;
+}
+
 message UsageBucket {
   int64 bucket_unix_ms = 1;
   int64 requests = 2;
@@ -250,12 +261,14 @@ message GetUsageStatsRequest {
   string model = 2;
   int64 from_unix_ms = 3;
   int64 to_unix_ms = 4;
+  string upstream = 5;
 }
 
 message GetUsageStatsResponse {
   UsageSummary summary = 1;
   repeated ModelUsage by_model = 2;
   repeated UsageBucket by_bucket = 3;
+  repeated UpstreamUsage by_upstream = 4;
 }
 
 message GetConfigVersionsRequest {}
@@ -279,6 +292,12 @@ message UpstreamRecord {
   int64 rpm_limit = 11;
   int64 tpm_limit = 12;
   bool enabled = 13;
+  string billing_provider = 14;
+  string billing_endpoint = 15;
+  string billing_access_key_id_ref = 16;
+  string billing_access_key_secret_ref = 17;
+  double low_balance_threshold = 18;
+  string topup_url = 19;
 }
 
 message ListUpstreamsRequest {}
@@ -293,6 +312,7 @@ message UpsertUpstreamRequest {
   bool keep_existing_api_key = 2;
   repeated UpstreamRecord seed_if_empty = 3;
   bool keep_existing_headers = 4;
+  bool keep_existing_billing_credentials = 5;
 }
 
 message UpsertUpstreamResponse {

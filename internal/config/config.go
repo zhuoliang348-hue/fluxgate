@@ -27,27 +27,34 @@ type AdminConfig struct {
 	ListenAddr string `yaml:"listen_addr"`
 }
 
+type UpstreamBillingConfig struct {
+	PollInterval time.Duration `yaml:"poll_interval"`
+	Timeout      time.Duration `yaml:"timeout"`
+	CacheTTL     time.Duration `yaml:"cache_ttl"`
+}
+
 type Config struct {
-	seedRefs       map[string]secretRefs
-	Admin          AdminConfig          `yaml:"admin"`
-	Tracing        TracingConfig        `yaml:"tracing"`
-	Pprof          PprofConfig          `yaml:"pprof"`
-	Server         ServerConfig         `yaml:"server"`
-	Logging        LoggingConfig        `yaml:"logging"`
-	Transport      TransportConfig      `yaml:"transport"`
-	Upstreams      []UpstreamConfig     `yaml:"upstreams"`
-	Routing        RoutingConfig        `yaml:"routing"`
-	CircuitBreaker CircuitBreakerConfig `yaml:"circuit_breaker"`
-	Cache          CacheConfig          `yaml:"cache"`
-	Proxy          ProxyConfig          `yaml:"proxy"`
-	Auth           AuthConfig           `yaml:"auth"`
-	Control        ControlConfig        `yaml:"control"`
-	Redis          RedisConfig          `yaml:"redis"`
-	RateLimit      RateLimitConfig      `yaml:"ratelimit"`
-	Pricing        ledger.Pricing       `yaml:"pricing"`
-	Ledger         ledger.FlushConfig   `yaml:"ledger"`
-	Batch          BatchConfig          `yaml:"batch"`
-	Worker         WorkerConfig         `yaml:"worker"`
+	seedRefs        map[string]secretRefs
+	Admin           AdminConfig           `yaml:"admin"`
+	Tracing         TracingConfig         `yaml:"tracing"`
+	Pprof           PprofConfig           `yaml:"pprof"`
+	Server          ServerConfig          `yaml:"server"`
+	Logging         LoggingConfig         `yaml:"logging"`
+	Transport       TransportConfig       `yaml:"transport"`
+	Upstreams       []UpstreamConfig      `yaml:"upstreams"`
+	UpstreamBilling UpstreamBillingConfig `yaml:"upstream_billing"`
+	Routing         RoutingConfig         `yaml:"routing"`
+	CircuitBreaker  CircuitBreakerConfig  `yaml:"circuit_breaker"`
+	Cache           CacheConfig           `yaml:"cache"`
+	Proxy           ProxyConfig           `yaml:"proxy"`
+	Auth            AuthConfig            `yaml:"auth"`
+	Control         ControlConfig         `yaml:"control"`
+	Redis           RedisConfig           `yaml:"redis"`
+	RateLimit       RateLimitConfig       `yaml:"ratelimit"`
+	Pricing         ledger.Pricing        `yaml:"pricing"`
+	Ledger          ledger.FlushConfig    `yaml:"ledger"`
+	Batch           BatchConfig           `yaml:"batch"`
+	Worker          WorkerConfig          `yaml:"worker"`
 }
 
 type TracingConfig struct {
@@ -152,20 +159,21 @@ type ProxyConfig struct {
 // explicit false values and lets Validate reject explicit invalid zeros.
 func Defaults() Config {
 	return Config{
-		Server:         ServerConfig{MaxHeaderBytes: 65536},
-		Tracing:        TracingConfig{ServiceName: "fluxgate", Exporter: "none", SampleRatio: 1},
-		Pprof:          PprofConfig{ListenAddr: "127.0.0.1:6060"},
-		Routing:        RoutingConfig{Strategy: "ewma", MaxAttempts: 2, EWMAAlpha: 0.3, EWMAFloorMS: 1},
-		CircuitBreaker: circuitbreaker.DefaultConfig(),
-		Cache:          CacheConfig{Enabled: true, MaxEntries: 1024, MaxBytes: 32 << 20, DefaultTTL: time.Minute, RequireZeroTemp: true},
-		Proxy:          ProxyConfig{AllowMockHeaders: new(true)},
-		Auth:           AuthConfig{CacheTTL: 10 * time.Second},
-		Control:        ControlConfig{SyncInterval: 5 * time.Second, Addr: "127.0.0.1:9092", Timeout: 2 * time.Second},
-		Redis:          RedisConfig{Timeout: 100 * time.Millisecond},
-		RateLimit:      RateLimitConfig{DegradeMode: ratelimit.LocalFallback},
-		Pricing:        ledger.Pricing{Default: ledger.Price{PromptMicrosPer1K: 1000, CompletionMicrosPer1K: 2000}, DefaultMaxTokens: 1024},
-		Ledger:         ledger.DefaultFlushConfig(),
-		Batch:          BatchConfig{MaxActiveItemsPerTenant: 5000, MaxItems: 1000, DefaultMaxRetries: 3},
+		Server:          ServerConfig{MaxHeaderBytes: 65536},
+		UpstreamBilling: UpstreamBillingConfig{PollInterval: 5 * time.Minute, Timeout: 10 * time.Second, CacheTTL: time.Minute},
+		Tracing:         TracingConfig{ServiceName: "fluxgate", Exporter: "none", SampleRatio: 1},
+		Pprof:           PprofConfig{ListenAddr: "127.0.0.1:6060"},
+		Routing:         RoutingConfig{Strategy: "ewma", MaxAttempts: 2, EWMAAlpha: 0.3, EWMAFloorMS: 1},
+		CircuitBreaker:  circuitbreaker.DefaultConfig(),
+		Cache:           CacheConfig{Enabled: true, MaxEntries: 1024, MaxBytes: 32 << 20, DefaultTTL: time.Minute, RequireZeroTemp: true},
+		Proxy:           ProxyConfig{AllowMockHeaders: new(true)},
+		Auth:            AuthConfig{CacheTTL: 10 * time.Second},
+		Control:         ControlConfig{SyncInterval: 5 * time.Second, Addr: "127.0.0.1:9092", Timeout: 2 * time.Second},
+		Redis:           RedisConfig{Timeout: 100 * time.Millisecond},
+		RateLimit:       RateLimitConfig{DegradeMode: ratelimit.LocalFallback},
+		Pricing:         ledger.Pricing{Default: ledger.Price{PromptMicrosPer1K: 1000, CompletionMicrosPer1K: 2000}, DefaultMaxTokens: 1024},
+		Ledger:          ledger.DefaultFlushConfig(),
+		Batch:           BatchConfig{MaxActiveItemsPerTenant: 5000, MaxItems: 1000, DefaultMaxRetries: 3},
 		Worker: WorkerConfig{BatchRPMRatio: 0.5, BatchTPMRatio: 0.5, Concurrency: 4, LeaseTTL: 30 * time.Second, PromoteInterval: 200 * time.Millisecond,
 			ReclaimInterval: time.Second, BackoffBase: 500 * time.Millisecond, BackoffMax: 30 * time.Second, ShutdownTimeout: 30 * time.Second},
 	}
@@ -251,6 +259,9 @@ func validPort(s string) bool {
 }
 
 func (c Config) Validate() error {
+	if v := c.UpstreamBilling; v.Timeout <= 0 || v.PollInterval < 0 || v.CacheTTL < 0 {
+		return errors.New("upstream_billing requires timeout > 0, poll_interval >= 0 and cache_ttl >= 0")
+	}
 	if err := c.validateProduction(); err != nil {
 		return err
 	}

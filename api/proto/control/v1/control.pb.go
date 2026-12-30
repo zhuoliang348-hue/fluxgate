@@ -2365,6 +2365,106 @@ func (x *ModelUsage) GetAvgTtftMs() float64 {
 	return 0
 }
 
+type UpstreamUsage struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Upstream         string                 `protobuf:"bytes,1,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	Requests         int64                  `protobuf:"varint,2,opt,name=requests,proto3" json:"requests,omitempty"`
+	ErrorRequests    int64                  `protobuf:"varint,3,opt,name=error_requests,json=errorRequests,proto3" json:"error_requests,omitempty"`
+	PromptTokens     int64                  `protobuf:"varint,4,opt,name=prompt_tokens,json=promptTokens,proto3" json:"prompt_tokens,omitempty"`
+	CompletionTokens int64                  `protobuf:"varint,5,opt,name=completion_tokens,json=completionTokens,proto3" json:"completion_tokens,omitempty"`
+	TotalTokens      int64                  `protobuf:"varint,6,opt,name=total_tokens,json=totalTokens,proto3" json:"total_tokens,omitempty"`
+	CostMicros       int64                  `protobuf:"varint,7,opt,name=cost_micros,json=costMicros,proto3" json:"cost_micros,omitempty"`
+	AvgTtftMs        float64                `protobuf:"fixed64,8,opt,name=avg_ttft_ms,json=avgTtftMs,proto3" json:"avg_ttft_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpstreamUsage) Reset() {
+	*x = UpstreamUsage{}
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpstreamUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpstreamUsage) ProtoMessage() {}
+
+func (x *UpstreamUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpstreamUsage.ProtoReflect.Descriptor instead.
+func (*UpstreamUsage) Descriptor() ([]byte, []int) {
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *UpstreamUsage) GetUpstream() string {
+	if x != nil {
+		return x.Upstream
+	}
+	return ""
+}
+
+func (x *UpstreamUsage) GetRequests() int64 {
+	if x != nil {
+		return x.Requests
+	}
+	return 0
+}
+
+func (x *UpstreamUsage) GetErrorRequests() int64 {
+	if x != nil {
+		return x.ErrorRequests
+	}
+	return 0
+}
+
+func (x *UpstreamUsage) GetPromptTokens() int64 {
+	if x != nil {
+		return x.PromptTokens
+	}
+	return 0
+}
+
+func (x *UpstreamUsage) GetCompletionTokens() int64 {
+	if x != nil {
+		return x.CompletionTokens
+	}
+	return 0
+}
+
+func (x *UpstreamUsage) GetTotalTokens() int64 {
+	if x != nil {
+		return x.TotalTokens
+	}
+	return 0
+}
+
+func (x *UpstreamUsage) GetCostMicros() int64 {
+	if x != nil {
+		return x.CostMicros
+	}
+	return 0
+}
+
+func (x *UpstreamUsage) GetAvgTtftMs() float64 {
+	if x != nil {
+		return x.AvgTtftMs
+	}
+	return 0
+}
+
 type UsageBucket struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	BucketUnixMs  int64                  `protobuf:"varint,1,opt,name=bucket_unix_ms,json=bucketUnixMs,proto3" json:"bucket_unix_ms,omitempty"`
@@ -2377,7 +2477,7 @@ type UsageBucket struct {
 
 func (x *UsageBucket) Reset() {
 	*x = UsageBucket{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[34]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2389,7 +2489,7 @@ func (x *UsageBucket) String() string {
 func (*UsageBucket) ProtoMessage() {}
 
 func (x *UsageBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[34]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2402,7 +2502,7 @@ func (x *UsageBucket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageBucket.ProtoReflect.Descriptor instead.
 func (*UsageBucket) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{34}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UsageBucket) GetBucketUnixMs() int64 {
@@ -2439,13 +2539,14 @@ type GetUsageStatsRequest struct {
 	Model         string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
 	FromUnixMs    int64                  `protobuf:"varint,3,opt,name=from_unix_ms,json=fromUnixMs,proto3" json:"from_unix_ms,omitempty"`
 	ToUnixMs      int64                  `protobuf:"varint,4,opt,name=to_unix_ms,json=toUnixMs,proto3" json:"to_unix_ms,omitempty"`
+	Upstream      string                 `protobuf:"bytes,5,opt,name=upstream,proto3" json:"upstream,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetUsageStatsRequest) Reset() {
 	*x = GetUsageStatsRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[35]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2457,7 +2558,7 @@ func (x *GetUsageStatsRequest) String() string {
 func (*GetUsageStatsRequest) ProtoMessage() {}
 
 func (x *GetUsageStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[35]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2470,7 +2571,7 @@ func (x *GetUsageStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetUsageStatsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{35}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetUsageStatsRequest) GetTenantId() string {
@@ -2501,18 +2602,26 @@ func (x *GetUsageStatsRequest) GetToUnixMs() int64 {
 	return 0
 }
 
+func (x *GetUsageStatsRequest) GetUpstream() string {
+	if x != nil {
+		return x.Upstream
+	}
+	return ""
+}
+
 type GetUsageStatsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Summary       *UsageSummary          `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
 	ByModel       []*ModelUsage          `protobuf:"bytes,2,rep,name=by_model,json=byModel,proto3" json:"by_model,omitempty"`
 	ByBucket      []*UsageBucket         `protobuf:"bytes,3,rep,name=by_bucket,json=byBucket,proto3" json:"by_bucket,omitempty"`
+	ByUpstream    []*UpstreamUsage       `protobuf:"bytes,4,rep,name=by_upstream,json=byUpstream,proto3" json:"by_upstream,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetUsageStatsResponse) Reset() {
 	*x = GetUsageStatsResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[36]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2633,7 @@ func (x *GetUsageStatsResponse) String() string {
 func (*GetUsageStatsResponse) ProtoMessage() {}
 
 func (x *GetUsageStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[36]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2646,7 @@ func (x *GetUsageStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetUsageStatsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{36}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetUsageStatsResponse) GetSummary() *UsageSummary {
@@ -2561,6 +2670,13 @@ func (x *GetUsageStatsResponse) GetByBucket() []*UsageBucket {
 	return nil
 }
 
+func (x *GetUsageStatsResponse) GetByUpstream() []*UpstreamUsage {
+	if x != nil {
+		return x.ByUpstream
+	}
+	return nil
+}
+
 type GetConfigVersionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2569,7 +2685,7 @@ type GetConfigVersionsRequest struct {
 
 func (x *GetConfigVersionsRequest) Reset() {
 	*x = GetConfigVersionsRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[37]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2581,7 +2697,7 @@ func (x *GetConfigVersionsRequest) String() string {
 func (*GetConfigVersionsRequest) ProtoMessage() {}
 
 func (x *GetConfigVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[37]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2594,7 +2710,7 @@ func (x *GetConfigVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigVersionsRequest.ProtoReflect.Descriptor instead.
 func (*GetConfigVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{37}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{38}
 }
 
 type GetConfigVersionsResponse struct {
@@ -2607,7 +2723,7 @@ type GetConfigVersionsResponse struct {
 
 func (x *GetConfigVersionsResponse) Reset() {
 	*x = GetConfigVersionsResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[38]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2619,7 +2735,7 @@ func (x *GetConfigVersionsResponse) String() string {
 func (*GetConfigVersionsResponse) ProtoMessage() {}
 
 func (x *GetConfigVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[38]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2632,7 +2748,7 @@ func (x *GetConfigVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigVersionsResponse.ProtoReflect.Descriptor instead.
 func (*GetConfigVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{38}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetConfigVersionsResponse) GetUpstreamsVersion() int64 {
@@ -2650,27 +2766,33 @@ func (x *GetConfigVersionsResponse) GetAuthVersion() int64 {
 }
 
 type UpstreamRecord struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	ProviderType  string                 `protobuf:"bytes,2,opt,name=provider_type,json=providerType,proto3" json:"provider_type,omitempty"`
-	BaseUrl       string                 `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
-	ApiKeyRef     string                 `protobuf:"bytes,4,opt,name=api_key_ref,json=apiKeyRef,proto3" json:"api_key_ref,omitempty"`
-	Models        []string               `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
-	ModelMap      map[string]string      `protobuf:"bytes,6,rep,name=model_map,json=modelMap,proto3" json:"model_map,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	ExtraHeaders  map[string]string      `protobuf:"bytes,7,rep,name=extra_headers,json=extraHeaders,proto3" json:"extra_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Weight        int32                  `protobuf:"varint,8,opt,name=weight,proto3" json:"weight,omitempty"`
-	Priority      int32                  `protobuf:"varint,9,opt,name=priority,proto3" json:"priority,omitempty"`
-	TimeoutMs     int64                  `protobuf:"varint,10,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
-	RpmLimit      int64                  `protobuf:"varint,11,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
-	TpmLimit      int64                  `protobuf:"varint,12,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
-	Enabled       bool                   `protobuf:"varint,13,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Name                      string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ProviderType              string                 `protobuf:"bytes,2,opt,name=provider_type,json=providerType,proto3" json:"provider_type,omitempty"`
+	BaseUrl                   string                 `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	ApiKeyRef                 string                 `protobuf:"bytes,4,opt,name=api_key_ref,json=apiKeyRef,proto3" json:"api_key_ref,omitempty"`
+	Models                    []string               `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
+	ModelMap                  map[string]string      `protobuf:"bytes,6,rep,name=model_map,json=modelMap,proto3" json:"model_map,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ExtraHeaders              map[string]string      `protobuf:"bytes,7,rep,name=extra_headers,json=extraHeaders,proto3" json:"extra_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Weight                    int32                  `protobuf:"varint,8,opt,name=weight,proto3" json:"weight,omitempty"`
+	Priority                  int32                  `protobuf:"varint,9,opt,name=priority,proto3" json:"priority,omitempty"`
+	TimeoutMs                 int64                  `protobuf:"varint,10,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	RpmLimit                  int64                  `protobuf:"varint,11,opt,name=rpm_limit,json=rpmLimit,proto3" json:"rpm_limit,omitempty"`
+	TpmLimit                  int64                  `protobuf:"varint,12,opt,name=tpm_limit,json=tpmLimit,proto3" json:"tpm_limit,omitempty"`
+	Enabled                   bool                   `protobuf:"varint,13,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	BillingProvider           string                 `protobuf:"bytes,14,opt,name=billing_provider,json=billingProvider,proto3" json:"billing_provider,omitempty"`
+	BillingEndpoint           string                 `protobuf:"bytes,15,opt,name=billing_endpoint,json=billingEndpoint,proto3" json:"billing_endpoint,omitempty"`
+	BillingAccessKeyIdRef     string                 `protobuf:"bytes,16,opt,name=billing_access_key_id_ref,json=billingAccessKeyIdRef,proto3" json:"billing_access_key_id_ref,omitempty"`
+	BillingAccessKeySecretRef string                 `protobuf:"bytes,17,opt,name=billing_access_key_secret_ref,json=billingAccessKeySecretRef,proto3" json:"billing_access_key_secret_ref,omitempty"`
+	LowBalanceThreshold       float64                `protobuf:"fixed64,18,opt,name=low_balance_threshold,json=lowBalanceThreshold,proto3" json:"low_balance_threshold,omitempty"`
+	TopupUrl                  string                 `protobuf:"bytes,19,opt,name=topup_url,json=topupUrl,proto3" json:"topup_url,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *UpstreamRecord) Reset() {
 	*x = UpstreamRecord{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[39]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2682,7 +2804,7 @@ func (x *UpstreamRecord) String() string {
 func (*UpstreamRecord) ProtoMessage() {}
 
 func (x *UpstreamRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[39]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2695,7 +2817,7 @@ func (x *UpstreamRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpstreamRecord.ProtoReflect.Descriptor instead.
 func (*UpstreamRecord) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{39}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpstreamRecord) GetName() string {
@@ -2789,6 +2911,48 @@ func (x *UpstreamRecord) GetEnabled() bool {
 	return false
 }
 
+func (x *UpstreamRecord) GetBillingProvider() string {
+	if x != nil {
+		return x.BillingProvider
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetBillingEndpoint() string {
+	if x != nil {
+		return x.BillingEndpoint
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetBillingAccessKeyIdRef() string {
+	if x != nil {
+		return x.BillingAccessKeyIdRef
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetBillingAccessKeySecretRef() string {
+	if x != nil {
+		return x.BillingAccessKeySecretRef
+	}
+	return ""
+}
+
+func (x *UpstreamRecord) GetLowBalanceThreshold() float64 {
+	if x != nil {
+		return x.LowBalanceThreshold
+	}
+	return 0
+}
+
+func (x *UpstreamRecord) GetTopupUrl() string {
+	if x != nil {
+		return x.TopupUrl
+	}
+	return ""
+}
+
 type ListUpstreamsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2797,7 +2961,7 @@ type ListUpstreamsRequest struct {
 
 func (x *ListUpstreamsRequest) Reset() {
 	*x = ListUpstreamsRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[40]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2809,7 +2973,7 @@ func (x *ListUpstreamsRequest) String() string {
 func (*ListUpstreamsRequest) ProtoMessage() {}
 
 func (x *ListUpstreamsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[40]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2822,7 +2986,7 @@ func (x *ListUpstreamsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUpstreamsRequest.ProtoReflect.Descriptor instead.
 func (*ListUpstreamsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{40}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{41}
 }
 
 type ListUpstreamsResponse struct {
@@ -2835,7 +2999,7 @@ type ListUpstreamsResponse struct {
 
 func (x *ListUpstreamsResponse) Reset() {
 	*x = ListUpstreamsResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[41]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2847,7 +3011,7 @@ func (x *ListUpstreamsResponse) String() string {
 func (*ListUpstreamsResponse) ProtoMessage() {}
 
 func (x *ListUpstreamsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[41]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2860,7 +3024,7 @@ func (x *ListUpstreamsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUpstreamsResponse.ProtoReflect.Descriptor instead.
 func (*ListUpstreamsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{41}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListUpstreamsResponse) GetVersion() int64 {
@@ -2878,18 +3042,19 @@ func (x *ListUpstreamsResponse) GetUpstreams() []*UpstreamRecord {
 }
 
 type UpsertUpstreamRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Upstream            *UpstreamRecord        `protobuf:"bytes,1,opt,name=upstream,proto3" json:"upstream,omitempty"`
-	KeepExistingApiKey  bool                   `protobuf:"varint,2,opt,name=keep_existing_api_key,json=keepExistingApiKey,proto3" json:"keep_existing_api_key,omitempty"`
-	SeedIfEmpty         []*UpstreamRecord      `protobuf:"bytes,3,rep,name=seed_if_empty,json=seedIfEmpty,proto3" json:"seed_if_empty,omitempty"`
-	KeepExistingHeaders bool                   `protobuf:"varint,4,opt,name=keep_existing_headers,json=keepExistingHeaders,proto3" json:"keep_existing_headers,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state                          protoimpl.MessageState `protogen:"open.v1"`
+	Upstream                       *UpstreamRecord        `protobuf:"bytes,1,opt,name=upstream,proto3" json:"upstream,omitempty"`
+	KeepExistingApiKey             bool                   `protobuf:"varint,2,opt,name=keep_existing_api_key,json=keepExistingApiKey,proto3" json:"keep_existing_api_key,omitempty"`
+	SeedIfEmpty                    []*UpstreamRecord      `protobuf:"bytes,3,rep,name=seed_if_empty,json=seedIfEmpty,proto3" json:"seed_if_empty,omitempty"`
+	KeepExistingHeaders            bool                   `protobuf:"varint,4,opt,name=keep_existing_headers,json=keepExistingHeaders,proto3" json:"keep_existing_headers,omitempty"`
+	KeepExistingBillingCredentials bool                   `protobuf:"varint,5,opt,name=keep_existing_billing_credentials,json=keepExistingBillingCredentials,proto3" json:"keep_existing_billing_credentials,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
 }
 
 func (x *UpsertUpstreamRequest) Reset() {
 	*x = UpsertUpstreamRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[42]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2901,7 +3066,7 @@ func (x *UpsertUpstreamRequest) String() string {
 func (*UpsertUpstreamRequest) ProtoMessage() {}
 
 func (x *UpsertUpstreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[42]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2914,7 +3079,7 @@ func (x *UpsertUpstreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertUpstreamRequest.ProtoReflect.Descriptor instead.
 func (*UpsertUpstreamRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{42}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UpsertUpstreamRequest) GetUpstream() *UpstreamRecord {
@@ -2945,6 +3110,13 @@ func (x *UpsertUpstreamRequest) GetKeepExistingHeaders() bool {
 	return false
 }
 
+func (x *UpsertUpstreamRequest) GetKeepExistingBillingCredentials() bool {
+	if x != nil {
+		return x.KeepExistingBillingCredentials
+	}
+	return false
+}
+
 type UpsertUpstreamResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Version       int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
@@ -2955,7 +3127,7 @@ type UpsertUpstreamResponse struct {
 
 func (x *UpsertUpstreamResponse) Reset() {
 	*x = UpsertUpstreamResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[43]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2967,7 +3139,7 @@ func (x *UpsertUpstreamResponse) String() string {
 func (*UpsertUpstreamResponse) ProtoMessage() {}
 
 func (x *UpsertUpstreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[43]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2980,7 +3152,7 @@ func (x *UpsertUpstreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertUpstreamResponse.ProtoReflect.Descriptor instead.
 func (*UpsertUpstreamResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{43}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *UpsertUpstreamResponse) GetVersion() int64 {
@@ -3007,7 +3179,7 @@ type DeleteUpstreamRequest struct {
 
 func (x *DeleteUpstreamRequest) Reset() {
 	*x = DeleteUpstreamRequest{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[44]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3019,7 +3191,7 @@ func (x *DeleteUpstreamRequest) String() string {
 func (*DeleteUpstreamRequest) ProtoMessage() {}
 
 func (x *DeleteUpstreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[44]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3032,7 +3204,7 @@ func (x *DeleteUpstreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUpstreamRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUpstreamRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{44}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DeleteUpstreamRequest) GetName() string {
@@ -3058,7 +3230,7 @@ type DeleteUpstreamResponse struct {
 
 func (x *DeleteUpstreamResponse) Reset() {
 	*x = DeleteUpstreamResponse{}
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[45]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +3242,7 @@ func (x *DeleteUpstreamResponse) String() string {
 func (*DeleteUpstreamResponse) ProtoMessage() {}
 
 func (x *DeleteUpstreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_control_v1_control_proto_msgTypes[45]
+	mi := &file_api_proto_control_v1_control_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +3255,7 @@ func (x *DeleteUpstreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUpstreamResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUpstreamResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{45}
+	return file_api_proto_control_v1_control_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *DeleteUpstreamResponse) GetVersion() int64 {
@@ -3291,28 +3463,41 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	"\ftotal_tokens\x18\x06 \x01(\x03R\vtotalTokens\x12\x1f\n" +
 	"\vcost_micros\x18\a \x01(\x03R\n" +
 	"costMicros\x12\x1e\n" +
+	"\vavg_ttft_ms\x18\b \x01(\x01R\tavgTtftMs\"\xa4\x02\n" +
+	"\rUpstreamUsage\x12\x1a\n" +
+	"\bupstream\x18\x01 \x01(\tR\bupstream\x12\x1a\n" +
+	"\brequests\x18\x02 \x01(\x03R\brequests\x12%\n" +
+	"\x0eerror_requests\x18\x03 \x01(\x03R\rerrorRequests\x12#\n" +
+	"\rprompt_tokens\x18\x04 \x01(\x03R\fpromptTokens\x12+\n" +
+	"\x11completion_tokens\x18\x05 \x01(\x03R\x10completionTokens\x12!\n" +
+	"\ftotal_tokens\x18\x06 \x01(\x03R\vtotalTokens\x12\x1f\n" +
+	"\vcost_micros\x18\a \x01(\x03R\n" +
+	"costMicros\x12\x1e\n" +
 	"\vavg_ttft_ms\x18\b \x01(\x01R\tavgTtftMs\"\x93\x01\n" +
 	"\vUsageBucket\x12$\n" +
 	"\x0ebucket_unix_ms\x18\x01 \x01(\x03R\fbucketUnixMs\x12\x1a\n" +
 	"\brequests\x18\x02 \x01(\x03R\brequests\x12!\n" +
 	"\ftotal_tokens\x18\x03 \x01(\x03R\vtotalTokens\x12\x1f\n" +
 	"\vcost_micros\x18\x04 \x01(\x03R\n" +
-	"costMicros\"\x89\x01\n" +
+	"costMicros\"\xa5\x01\n" +
 	"\x14GetUsageStatsRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12 \n" +
 	"\ffrom_unix_ms\x18\x03 \x01(\x03R\n" +
 	"fromUnixMs\x12\x1c\n" +
 	"\n" +
-	"to_unix_ms\x18\x04 \x01(\x03R\btoUnixMs\"\xcf\x01\n" +
+	"to_unix_ms\x18\x04 \x01(\x03R\btoUnixMs\x12\x1a\n" +
+	"\bupstream\x18\x05 \x01(\tR\bupstream\"\x94\x02\n" +
 	"\x15GetUsageStatsResponse\x12;\n" +
 	"\asummary\x18\x01 \x01(\v2!.fluxgate.control.v1.UsageSummaryR\asummary\x12:\n" +
 	"\bby_model\x18\x02 \x03(\v2\x1f.fluxgate.control.v1.ModelUsageR\abyModel\x12=\n" +
-	"\tby_bucket\x18\x03 \x03(\v2 .fluxgate.control.v1.UsageBucketR\bbyBucket\"\x1a\n" +
+	"\tby_bucket\x18\x03 \x03(\v2 .fluxgate.control.v1.UsageBucketR\bbyBucket\x12C\n" +
+	"\vby_upstream\x18\x04 \x03(\v2\".fluxgate.control.v1.UpstreamUsageR\n" +
+	"byUpstream\"\x1a\n" +
 	"\x18GetConfigVersionsRequest\"k\n" +
 	"\x19GetConfigVersionsResponse\x12+\n" +
 	"\x11upstreams_version\x18\x01 \x01(\x03R\x10upstreamsVersion\x12!\n" +
-	"\fauth_version\x18\x02 \x01(\x03R\vauthVersion\"\xed\x04\n" +
+	"\fauth_version\x18\x02 \x01(\x03R\vauthVersion\"\x90\a\n" +
 	"\x0eUpstreamRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\rprovider_type\x18\x02 \x01(\tR\fproviderType\x12\x19\n" +
@@ -3328,7 +3513,13 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	" \x01(\x03R\ttimeoutMs\x12\x1b\n" +
 	"\trpm_limit\x18\v \x01(\x03R\brpmLimit\x12\x1b\n" +
 	"\ttpm_limit\x18\f \x01(\x03R\btpmLimit\x12\x18\n" +
-	"\aenabled\x18\r \x01(\bR\aenabled\x1a;\n" +
+	"\aenabled\x18\r \x01(\bR\aenabled\x12)\n" +
+	"\x10billing_provider\x18\x0e \x01(\tR\x0fbillingProvider\x12)\n" +
+	"\x10billing_endpoint\x18\x0f \x01(\tR\x0fbillingEndpoint\x128\n" +
+	"\x19billing_access_key_id_ref\x18\x10 \x01(\tR\x15billingAccessKeyIdRef\x12@\n" +
+	"\x1dbilling_access_key_secret_ref\x18\x11 \x01(\tR\x19billingAccessKeySecretRef\x122\n" +
+	"\x15low_balance_threshold\x18\x12 \x01(\x01R\x13lowBalanceThreshold\x12\x1b\n" +
+	"\ttopup_url\x18\x13 \x01(\tR\btopupUrl\x1a;\n" +
 	"\rModelMapEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a?\n" +
@@ -3338,12 +3529,13 @@ const file_api_proto_control_v1_control_proto_rawDesc = "" +
 	"\x14ListUpstreamsRequest\"t\n" +
 	"\x15ListUpstreamsResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x03R\aversion\x12A\n" +
-	"\tupstreams\x18\x02 \x03(\v2#.fluxgate.control.v1.UpstreamRecordR\tupstreams\"\x88\x02\n" +
+	"\tupstreams\x18\x02 \x03(\v2#.fluxgate.control.v1.UpstreamRecordR\tupstreams\"\xd3\x02\n" +
 	"\x15UpsertUpstreamRequest\x12?\n" +
 	"\bupstream\x18\x01 \x01(\v2#.fluxgate.control.v1.UpstreamRecordR\bupstream\x121\n" +
 	"\x15keep_existing_api_key\x18\x02 \x01(\bR\x12keepExistingApiKey\x12G\n" +
 	"\rseed_if_empty\x18\x03 \x03(\v2#.fluxgate.control.v1.UpstreamRecordR\vseedIfEmpty\x122\n" +
-	"\x15keep_existing_headers\x18\x04 \x01(\bR\x13keepExistingHeaders\"s\n" +
+	"\x15keep_existing_headers\x18\x04 \x01(\bR\x13keepExistingHeaders\x12I\n" +
+	"!keep_existing_billing_credentials\x18\x05 \x01(\bR\x1ekeepExistingBillingCredentials\"s\n" +
 	"\x16UpsertUpstreamResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x03R\aversion\x12?\n" +
 	"\bupstream\x18\x02 \x01(\v2#.fluxgate.control.v1.UpstreamRecordR\bupstream\"t\n" +
@@ -3386,7 +3578,7 @@ func file_api_proto_control_v1_control_proto_rawDescGZIP() []byte {
 	return file_api_proto_control_v1_control_proto_rawDescData
 }
 
-var file_api_proto_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_api_proto_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_api_proto_control_v1_control_proto_goTypes = []any{
 	(*ValidateAPIKeyRequest)(nil),      // 0: fluxgate.control.v1.ValidateAPIKeyRequest
 	(*ValidateAPIKeyResponse)(nil),     // 1: fluxgate.control.v1.ValidateAPIKeyResponse
@@ -3422,20 +3614,21 @@ var file_api_proto_control_v1_control_proto_goTypes = []any{
 	(*ListTopUpsResponse)(nil),         // 31: fluxgate.control.v1.ListTopUpsResponse
 	(*UsageSummary)(nil),               // 32: fluxgate.control.v1.UsageSummary
 	(*ModelUsage)(nil),                 // 33: fluxgate.control.v1.ModelUsage
-	(*UsageBucket)(nil),                // 34: fluxgate.control.v1.UsageBucket
-	(*GetUsageStatsRequest)(nil),       // 35: fluxgate.control.v1.GetUsageStatsRequest
-	(*GetUsageStatsResponse)(nil),      // 36: fluxgate.control.v1.GetUsageStatsResponse
-	(*GetConfigVersionsRequest)(nil),   // 37: fluxgate.control.v1.GetConfigVersionsRequest
-	(*GetConfigVersionsResponse)(nil),  // 38: fluxgate.control.v1.GetConfigVersionsResponse
-	(*UpstreamRecord)(nil),             // 39: fluxgate.control.v1.UpstreamRecord
-	(*ListUpstreamsRequest)(nil),       // 40: fluxgate.control.v1.ListUpstreamsRequest
-	(*ListUpstreamsResponse)(nil),      // 41: fluxgate.control.v1.ListUpstreamsResponse
-	(*UpsertUpstreamRequest)(nil),      // 42: fluxgate.control.v1.UpsertUpstreamRequest
-	(*UpsertUpstreamResponse)(nil),     // 43: fluxgate.control.v1.UpsertUpstreamResponse
-	(*DeleteUpstreamRequest)(nil),      // 44: fluxgate.control.v1.DeleteUpstreamRequest
-	(*DeleteUpstreamResponse)(nil),     // 45: fluxgate.control.v1.DeleteUpstreamResponse
-	nil,                                // 46: fluxgate.control.v1.UpstreamRecord.ModelMapEntry
-	nil,                                // 47: fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntry
+	(*UpstreamUsage)(nil),              // 34: fluxgate.control.v1.UpstreamUsage
+	(*UsageBucket)(nil),                // 35: fluxgate.control.v1.UsageBucket
+	(*GetUsageStatsRequest)(nil),       // 36: fluxgate.control.v1.GetUsageStatsRequest
+	(*GetUsageStatsResponse)(nil),      // 37: fluxgate.control.v1.GetUsageStatsResponse
+	(*GetConfigVersionsRequest)(nil),   // 38: fluxgate.control.v1.GetConfigVersionsRequest
+	(*GetConfigVersionsResponse)(nil),  // 39: fluxgate.control.v1.GetConfigVersionsResponse
+	(*UpstreamRecord)(nil),             // 40: fluxgate.control.v1.UpstreamRecord
+	(*ListUpstreamsRequest)(nil),       // 41: fluxgate.control.v1.ListUpstreamsRequest
+	(*ListUpstreamsResponse)(nil),      // 42: fluxgate.control.v1.ListUpstreamsResponse
+	(*UpsertUpstreamRequest)(nil),      // 43: fluxgate.control.v1.UpsertUpstreamRequest
+	(*UpsertUpstreamResponse)(nil),     // 44: fluxgate.control.v1.UpsertUpstreamResponse
+	(*DeleteUpstreamRequest)(nil),      // 45: fluxgate.control.v1.DeleteUpstreamRequest
+	(*DeleteUpstreamResponse)(nil),     // 46: fluxgate.control.v1.DeleteUpstreamResponse
+	nil,                                // 47: fluxgate.control.v1.UpstreamRecord.ModelMapEntry
+	nil,                                // 48: fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntry
 }
 var file_api_proto_control_v1_control_proto_depIdxs = []int32{
 	12, // 0: fluxgate.control.v1.IngestUsageBatchRequest.events:type_name -> fluxgate.control.v1.UsageEvent
@@ -3447,57 +3640,58 @@ var file_api_proto_control_v1_control_proto_depIdxs = []int32{
 	27, // 6: fluxgate.control.v1.ListTopUpsResponse.topups:type_name -> fluxgate.control.v1.TopUp
 	32, // 7: fluxgate.control.v1.GetUsageStatsResponse.summary:type_name -> fluxgate.control.v1.UsageSummary
 	33, // 8: fluxgate.control.v1.GetUsageStatsResponse.by_model:type_name -> fluxgate.control.v1.ModelUsage
-	34, // 9: fluxgate.control.v1.GetUsageStatsResponse.by_bucket:type_name -> fluxgate.control.v1.UsageBucket
-	46, // 10: fluxgate.control.v1.UpstreamRecord.model_map:type_name -> fluxgate.control.v1.UpstreamRecord.ModelMapEntry
-	47, // 11: fluxgate.control.v1.UpstreamRecord.extra_headers:type_name -> fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntry
-	39, // 12: fluxgate.control.v1.ListUpstreamsResponse.upstreams:type_name -> fluxgate.control.v1.UpstreamRecord
-	39, // 13: fluxgate.control.v1.UpsertUpstreamRequest.upstream:type_name -> fluxgate.control.v1.UpstreamRecord
-	39, // 14: fluxgate.control.v1.UpsertUpstreamRequest.seed_if_empty:type_name -> fluxgate.control.v1.UpstreamRecord
-	39, // 15: fluxgate.control.v1.UpsertUpstreamResponse.upstream:type_name -> fluxgate.control.v1.UpstreamRecord
-	39, // 16: fluxgate.control.v1.DeleteUpstreamRequest.seed_if_empty:type_name -> fluxgate.control.v1.UpstreamRecord
-	0,  // 17: fluxgate.control.v1.ControlService.ValidateAPIKey:input_type -> fluxgate.control.v1.ValidateAPIKeyRequest
-	2,  // 18: fluxgate.control.v1.ControlService.GetKeyPolicy:input_type -> fluxgate.control.v1.GetKeyPolicyRequest
-	4,  // 19: fluxgate.control.v1.ControlService.ExpireReservations:input_type -> fluxgate.control.v1.ExpireReservationsRequest
-	6,  // 20: fluxgate.control.v1.ControlService.ReserveQuota:input_type -> fluxgate.control.v1.ReserveQuotaRequest
-	8,  // 21: fluxgate.control.v1.ControlService.SettleQuota:input_type -> fluxgate.control.v1.SettleQuotaRequest
-	10, // 22: fluxgate.control.v1.ControlService.RefundQuota:input_type -> fluxgate.control.v1.RefundQuotaRequest
-	13, // 23: fluxgate.control.v1.ControlService.IngestUsageBatch:input_type -> fluxgate.control.v1.IngestUsageBatchRequest
-	15, // 24: fluxgate.control.v1.ControlService.GetTenantBalance:input_type -> fluxgate.control.v1.GetTenantBalanceRequest
-	18, // 25: fluxgate.control.v1.ControlService.CreateAPIKey:input_type -> fluxgate.control.v1.CreateAPIKeyRequest
-	20, // 26: fluxgate.control.v1.ControlService.ListAPIKeys:input_type -> fluxgate.control.v1.ListAPIKeysRequest
-	22, // 27: fluxgate.control.v1.ControlService.UpdateAPIKey:input_type -> fluxgate.control.v1.UpdateAPIKeyRequest
-	25, // 28: fluxgate.control.v1.ControlService.ListTenants:input_type -> fluxgate.control.v1.ListTenantsRequest
-	28, // 29: fluxgate.control.v1.ControlService.TopUpTenant:input_type -> fluxgate.control.v1.TopUpTenantRequest
-	30, // 30: fluxgate.control.v1.ControlService.ListTopUps:input_type -> fluxgate.control.v1.ListTopUpsRequest
-	35, // 31: fluxgate.control.v1.ControlService.GetUsageStats:input_type -> fluxgate.control.v1.GetUsageStatsRequest
-	37, // 32: fluxgate.control.v1.ControlService.GetConfigVersions:input_type -> fluxgate.control.v1.GetConfigVersionsRequest
-	40, // 33: fluxgate.control.v1.ControlService.ListUpstreams:input_type -> fluxgate.control.v1.ListUpstreamsRequest
-	42, // 34: fluxgate.control.v1.ControlService.UpsertUpstream:input_type -> fluxgate.control.v1.UpsertUpstreamRequest
-	44, // 35: fluxgate.control.v1.ControlService.DeleteUpstream:input_type -> fluxgate.control.v1.DeleteUpstreamRequest
-	1,  // 36: fluxgate.control.v1.ControlService.ValidateAPIKey:output_type -> fluxgate.control.v1.ValidateAPIKeyResponse
-	3,  // 37: fluxgate.control.v1.ControlService.GetKeyPolicy:output_type -> fluxgate.control.v1.GetKeyPolicyResponse
-	5,  // 38: fluxgate.control.v1.ControlService.ExpireReservations:output_type -> fluxgate.control.v1.ExpireReservationsResponse
-	7,  // 39: fluxgate.control.v1.ControlService.ReserveQuota:output_type -> fluxgate.control.v1.ReserveQuotaResponse
-	9,  // 40: fluxgate.control.v1.ControlService.SettleQuota:output_type -> fluxgate.control.v1.SettleQuotaResponse
-	11, // 41: fluxgate.control.v1.ControlService.RefundQuota:output_type -> fluxgate.control.v1.RefundQuotaResponse
-	14, // 42: fluxgate.control.v1.ControlService.IngestUsageBatch:output_type -> fluxgate.control.v1.IngestUsageBatchResponse
-	16, // 43: fluxgate.control.v1.ControlService.GetTenantBalance:output_type -> fluxgate.control.v1.GetTenantBalanceResponse
-	19, // 44: fluxgate.control.v1.ControlService.CreateAPIKey:output_type -> fluxgate.control.v1.CreateAPIKeyResponse
-	21, // 45: fluxgate.control.v1.ControlService.ListAPIKeys:output_type -> fluxgate.control.v1.ListAPIKeysResponse
-	23, // 46: fluxgate.control.v1.ControlService.UpdateAPIKey:output_type -> fluxgate.control.v1.UpdateAPIKeyResponse
-	26, // 47: fluxgate.control.v1.ControlService.ListTenants:output_type -> fluxgate.control.v1.ListTenantsResponse
-	29, // 48: fluxgate.control.v1.ControlService.TopUpTenant:output_type -> fluxgate.control.v1.TopUpTenantResponse
-	31, // 49: fluxgate.control.v1.ControlService.ListTopUps:output_type -> fluxgate.control.v1.ListTopUpsResponse
-	36, // 50: fluxgate.control.v1.ControlService.GetUsageStats:output_type -> fluxgate.control.v1.GetUsageStatsResponse
-	38, // 51: fluxgate.control.v1.ControlService.GetConfigVersions:output_type -> fluxgate.control.v1.GetConfigVersionsResponse
-	41, // 52: fluxgate.control.v1.ControlService.ListUpstreams:output_type -> fluxgate.control.v1.ListUpstreamsResponse
-	43, // 53: fluxgate.control.v1.ControlService.UpsertUpstream:output_type -> fluxgate.control.v1.UpsertUpstreamResponse
-	45, // 54: fluxgate.control.v1.ControlService.DeleteUpstream:output_type -> fluxgate.control.v1.DeleteUpstreamResponse
-	36, // [36:55] is the sub-list for method output_type
-	17, // [17:36] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	35, // 9: fluxgate.control.v1.GetUsageStatsResponse.by_bucket:type_name -> fluxgate.control.v1.UsageBucket
+	34, // 10: fluxgate.control.v1.GetUsageStatsResponse.by_upstream:type_name -> fluxgate.control.v1.UpstreamUsage
+	47, // 11: fluxgate.control.v1.UpstreamRecord.model_map:type_name -> fluxgate.control.v1.UpstreamRecord.ModelMapEntry
+	48, // 12: fluxgate.control.v1.UpstreamRecord.extra_headers:type_name -> fluxgate.control.v1.UpstreamRecord.ExtraHeadersEntry
+	40, // 13: fluxgate.control.v1.ListUpstreamsResponse.upstreams:type_name -> fluxgate.control.v1.UpstreamRecord
+	40, // 14: fluxgate.control.v1.UpsertUpstreamRequest.upstream:type_name -> fluxgate.control.v1.UpstreamRecord
+	40, // 15: fluxgate.control.v1.UpsertUpstreamRequest.seed_if_empty:type_name -> fluxgate.control.v1.UpstreamRecord
+	40, // 16: fluxgate.control.v1.UpsertUpstreamResponse.upstream:type_name -> fluxgate.control.v1.UpstreamRecord
+	40, // 17: fluxgate.control.v1.DeleteUpstreamRequest.seed_if_empty:type_name -> fluxgate.control.v1.UpstreamRecord
+	0,  // 18: fluxgate.control.v1.ControlService.ValidateAPIKey:input_type -> fluxgate.control.v1.ValidateAPIKeyRequest
+	2,  // 19: fluxgate.control.v1.ControlService.GetKeyPolicy:input_type -> fluxgate.control.v1.GetKeyPolicyRequest
+	4,  // 20: fluxgate.control.v1.ControlService.ExpireReservations:input_type -> fluxgate.control.v1.ExpireReservationsRequest
+	6,  // 21: fluxgate.control.v1.ControlService.ReserveQuota:input_type -> fluxgate.control.v1.ReserveQuotaRequest
+	8,  // 22: fluxgate.control.v1.ControlService.SettleQuota:input_type -> fluxgate.control.v1.SettleQuotaRequest
+	10, // 23: fluxgate.control.v1.ControlService.RefundQuota:input_type -> fluxgate.control.v1.RefundQuotaRequest
+	13, // 24: fluxgate.control.v1.ControlService.IngestUsageBatch:input_type -> fluxgate.control.v1.IngestUsageBatchRequest
+	15, // 25: fluxgate.control.v1.ControlService.GetTenantBalance:input_type -> fluxgate.control.v1.GetTenantBalanceRequest
+	18, // 26: fluxgate.control.v1.ControlService.CreateAPIKey:input_type -> fluxgate.control.v1.CreateAPIKeyRequest
+	20, // 27: fluxgate.control.v1.ControlService.ListAPIKeys:input_type -> fluxgate.control.v1.ListAPIKeysRequest
+	22, // 28: fluxgate.control.v1.ControlService.UpdateAPIKey:input_type -> fluxgate.control.v1.UpdateAPIKeyRequest
+	25, // 29: fluxgate.control.v1.ControlService.ListTenants:input_type -> fluxgate.control.v1.ListTenantsRequest
+	28, // 30: fluxgate.control.v1.ControlService.TopUpTenant:input_type -> fluxgate.control.v1.TopUpTenantRequest
+	30, // 31: fluxgate.control.v1.ControlService.ListTopUps:input_type -> fluxgate.control.v1.ListTopUpsRequest
+	36, // 32: fluxgate.control.v1.ControlService.GetUsageStats:input_type -> fluxgate.control.v1.GetUsageStatsRequest
+	38, // 33: fluxgate.control.v1.ControlService.GetConfigVersions:input_type -> fluxgate.control.v1.GetConfigVersionsRequest
+	41, // 34: fluxgate.control.v1.ControlService.ListUpstreams:input_type -> fluxgate.control.v1.ListUpstreamsRequest
+	43, // 35: fluxgate.control.v1.ControlService.UpsertUpstream:input_type -> fluxgate.control.v1.UpsertUpstreamRequest
+	45, // 36: fluxgate.control.v1.ControlService.DeleteUpstream:input_type -> fluxgate.control.v1.DeleteUpstreamRequest
+	1,  // 37: fluxgate.control.v1.ControlService.ValidateAPIKey:output_type -> fluxgate.control.v1.ValidateAPIKeyResponse
+	3,  // 38: fluxgate.control.v1.ControlService.GetKeyPolicy:output_type -> fluxgate.control.v1.GetKeyPolicyResponse
+	5,  // 39: fluxgate.control.v1.ControlService.ExpireReservations:output_type -> fluxgate.control.v1.ExpireReservationsResponse
+	7,  // 40: fluxgate.control.v1.ControlService.ReserveQuota:output_type -> fluxgate.control.v1.ReserveQuotaResponse
+	9,  // 41: fluxgate.control.v1.ControlService.SettleQuota:output_type -> fluxgate.control.v1.SettleQuotaResponse
+	11, // 42: fluxgate.control.v1.ControlService.RefundQuota:output_type -> fluxgate.control.v1.RefundQuotaResponse
+	14, // 43: fluxgate.control.v1.ControlService.IngestUsageBatch:output_type -> fluxgate.control.v1.IngestUsageBatchResponse
+	16, // 44: fluxgate.control.v1.ControlService.GetTenantBalance:output_type -> fluxgate.control.v1.GetTenantBalanceResponse
+	19, // 45: fluxgate.control.v1.ControlService.CreateAPIKey:output_type -> fluxgate.control.v1.CreateAPIKeyResponse
+	21, // 46: fluxgate.control.v1.ControlService.ListAPIKeys:output_type -> fluxgate.control.v1.ListAPIKeysResponse
+	23, // 47: fluxgate.control.v1.ControlService.UpdateAPIKey:output_type -> fluxgate.control.v1.UpdateAPIKeyResponse
+	26, // 48: fluxgate.control.v1.ControlService.ListTenants:output_type -> fluxgate.control.v1.ListTenantsResponse
+	29, // 49: fluxgate.control.v1.ControlService.TopUpTenant:output_type -> fluxgate.control.v1.TopUpTenantResponse
+	31, // 50: fluxgate.control.v1.ControlService.ListTopUps:output_type -> fluxgate.control.v1.ListTopUpsResponse
+	37, // 51: fluxgate.control.v1.ControlService.GetUsageStats:output_type -> fluxgate.control.v1.GetUsageStatsResponse
+	39, // 52: fluxgate.control.v1.ControlService.GetConfigVersions:output_type -> fluxgate.control.v1.GetConfigVersionsResponse
+	42, // 53: fluxgate.control.v1.ControlService.ListUpstreams:output_type -> fluxgate.control.v1.ListUpstreamsResponse
+	44, // 54: fluxgate.control.v1.ControlService.UpsertUpstream:output_type -> fluxgate.control.v1.UpsertUpstreamResponse
+	46, // 55: fluxgate.control.v1.ControlService.DeleteUpstream:output_type -> fluxgate.control.v1.DeleteUpstreamResponse
+	37, // [37:56] is the sub-list for method output_type
+	18, // [18:37] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_control_v1_control_proto_init() }
@@ -3511,7 +3705,7 @@ func file_api_proto_control_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_control_v1_control_proto_rawDesc), len(file_api_proto_control_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   48,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -313,6 +313,10 @@ func (c topologyChange) apply(current []*pb.UpstreamRecord) ([]*pb.UpstreamRecor
 			if c.put.KeepExistingHeaders {
 				updated.ExtraHeaders = old.ExtraHeaders
 			}
+			if c.put.KeepExistingBillingCredentials {
+				updated.BillingAccessKeyIdRef = old.BillingAccessKeyIdRef
+				updated.BillingAccessKeySecretRef = old.BillingAccessKeySecretRef
+			}
 		}
 		items[updated.Name] = updated
 	}
