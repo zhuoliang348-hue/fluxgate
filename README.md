@@ -2,7 +2,7 @@
 
 **用 Go 构建的 OpenAI 兼容 LLM 网关。** 一个入口支持 JSON、逐帧 SSE 和异步批处理。网关决定走哪个上游，控制面管余额和用量，Worker 在进程崩溃后接管未完成的任务。
 
-[本地体验](#本地启动) · [全栈启动](#全栈启动) · [性能与火焰图](docs/performance-report.md) · [管理控制台与验收记录](docs/M7-acceptance.md)
+[本地体验](#本地启动) · [全栈启动](#全栈启动) · [性能与火焰图](docs/performance-report.md) · [管理控制台与验收记录](docs/M7-acceptance.md) · [厂商余额与低余额告警](docs/M8-acceptance.md)
 
 ## 核心设计
 
@@ -68,6 +68,7 @@ flowchart LR
 | [M5 · 观测与交付](docs/M5-acceptance.md) | Prometheus、Grafana、OpenTelemetry、pprof、Compose、CI | 两轮全量竞态回归通过，观测包覆盖率均为 97.1% |
 | [M6 · 生产加固](docs/M6-acceptance.md) | 预扣过期回收、批次无损限流、TLS/HMAC 和双厂商适配 | DeepSeek + 通义千问实测及真实跨厂商 Failover（686.7 ms）0 差额对账，PG16/Redis7 CI 全绿 |
 | [M7 · 动态控制面](docs/M7-acceptance.md) | Go 内嵌控制台、原子路由快照、版本同步 | 本机密钥吊销即时生效，同一充值编号并发提交 20 次只入账一次 |
+| [M8 · 厂商余额与告警](docs/M8-acceptance.md) | DeepSeek 余额探活、纯 Go 阿里云 ACS3-HMAC-SHA256、singleflight、分上游统计与五项 Prometheus 低余额指标 | 零新增 Go 依赖；DeepSeek + 阿里云 BSS 实网全通，控制台支持实时余额与官网充值跳转，23 个核心包覆盖率 87.7%–100%，PG16/Redis7 CI 全绿 |
 
 ## 性能摘要
 
@@ -142,7 +143,7 @@ docker compose -f deploy/docker-compose.full.yml down
 
 | 入口 | 配置和口径 |
 | --- | --- |
-| [Gateway /metrics](internal/observability/metrics.go) | 免 Bearer。方法、路由模板、状态、已配置模型、上游和缓存状态作为请求标签。未知模型归为 unknown，Token 跳过缓存与合并跟随者。公网入口应限制指标访问 |
+| [Gateway /metrics](internal/observability/metrics.go) | 支持 `server.metrics_token` Bearer 鉴权与 `server.metrics_listen_addr` 独立内网端口隔离。方法、路由模板、状态、已配置模型、上游和缓存状态作为请求标签；动态采集熔断状态与 5 项上游余额/低余额告警指标（抓取零网络 I/O）。未知模型归为 unknown，Token 跳过缓存与合并跟随者 |
 | Worker | `-metrics-addr 127.0.0.1:9093` 开启独立 `/healthz` 和 `/metrics`，默认关闭。队列深度按抓取时的 Redis 状态读取，采集失败时 `fluxgate_queue_scrape_success` 为 0，避免将故障显示成空队列 |
 | [分布式追踪](internal/observability/tracing.go) | `tracing.enabled` 默认关闭。开启后按 W3C traceparent 关联 HTTP、供应商调用和 gRPC。`X-Trace-ID` 与访问日志 `trace_id` 一致。Worker 每次执行独立创建 `worker.execute` |
 | [独立 pprof](internal/observability/pprof.go) | `pprof.enabled` 默认关闭。启用后访问 `http://127.0.0.1:6060/debug/pprof/`，可运行 `go tool pprof -http=127.0.0.1:6061 http://127.0.0.1:6060/debug/pprof/profile?seconds=15`。仅接受 127.0.0.1、[::1] 或 localhost。同机多进程要分配不同端口 |
